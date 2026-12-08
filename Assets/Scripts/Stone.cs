@@ -511,6 +511,11 @@ public class Stone : MonoBehaviour
                 StartPop(PickPeak);
             else if (newState == State.OnBoard && (prevState == State.InAir || prevState == State.Bouncing))
                 StartPop(LandPeak);
+
+            // 2026-12-08: 받기 불꽃 — 공중의 돌이 잡힌 순간만. 주운 돌(InHand→Caught)·5단 재지정(Caught→Caught)은 제외.
+            //   SetParent(손으로 텔레포트)보다 먼저 불리므로 위치 = 받은 자리.
+            if (newState == State.Caught && (prevState == State.InAir || prevState == State.Bouncing))
+                CatchFx.Spawn(transform.position);
         }
 
         // v6-1: InAir/Bouncing일 때 그림자 활성

@@ -13,12 +13,15 @@ using TMPro;
 ///
 /// 배치도 시안 그대로다. 슬라이더 2개 + 버튼 2개라 일시정지 창과 칸이 정확히 맞는다:
 ///   Slide (150,61)·(150,200) / Button (150,339)·(150,459)  ※ 전부 머리띠 83 아래 기준
+///
+/// 2026-12-08: 「화면 흔들림」 버튼을 언어 아래(459)에 끼우고 닫기를 579로, 창을 683→803으로 늘렸다
+/// (버튼 간격 120·아래 여백 61 유지). ⚠️ **시안에 없는 칸**이다 — 코드만 바꾸기로 사용자 결정(분석서-타격감3종 §3).
 /// </summary>
 public class SettingsPopupUI : MonoBehaviour
 {
     public static SettingsPopupUI Instance { get; private set; }
 
-    private const float WinH = 683f;
+    private const float WinH = 803f;
 
     private Canvas canvas;
     private CanvasGroup rootGroup;
@@ -27,6 +30,7 @@ public class SettingsPopupUI : MonoBehaviour
     private TextMeshProUGUI titleLabel;
     private TextMeshProUGUI closeLabel;
     private TextMeshProUGUI languageLabel;
+    private TextMeshProUGUI shakeLabel;
 
     private TextMeshProUGUI bgmVolumeLabel;
     private Slider bgmVolumeSlider;
@@ -121,9 +125,26 @@ public class SettingsPopupUI : MonoBehaviour
 
         UIWindow.MakeButton("", win, () => LocalizationManager.Toggle(),
                             150f, UIWindow.HeaderH + 339f, 380f, 80f, koreanFont, out languageLabel);
+        UIWindow.MakeButton("", win, ToggleCameraMotion,
+                            150f, UIWindow.HeaderH + 459f, 380f, 80f, koreanFont, out shakeLabel);
         UIWindow.MakeButton(LocalizationManager.L("settings.close"), win, Close,
-                            150f, UIWindow.HeaderH + 459f, 380f, 80f, koreanFont, out closeLabel);
+                            150f, UIWindow.HeaderH + 579f, 380f, 80f, koreanFont, out closeLabel);
         UpdateLanguageLabel();
+        UpdateShakeLabel();
+    }
+
+    private void ToggleCameraMotion()
+    {
+        ScreenShake.CameraMotionEnabled = !ScreenShake.CameraMotionEnabled;
+        UpdateShakeLabel();
+    }
+
+    /// <summary>언어 버튼과 같은 규칙 — "지금 무엇인지"를 보여준다.</summary>
+    private void UpdateShakeLabel()
+    {
+        if (shakeLabel != null)
+            shakeLabel.text = LocalizationManager.L("settings.shake") + ": " +
+                LocalizationManager.L(ScreenShake.CameraMotionEnabled ? "settings.on" : "settings.off");
     }
 
     private void UpdateBGMVolumeLabel(float v)
@@ -186,6 +207,7 @@ public class SettingsPopupUI : MonoBehaviour
         if (titleLabel != null) titleLabel.text = LocalizationManager.L("settings.title");
         if (closeLabel != null) closeLabel.text = LocalizationManager.L("settings.close");
         UpdateLanguageLabel();
+        UpdateShakeLabel();
         if (bgmVolumeSlider != null) UpdateBGMVolumeLabel(bgmVolumeSlider.value);
         if (sfxVolumeSlider != null) UpdateSFXVolumeLabel(sfxVolumeSlider.value);
     }

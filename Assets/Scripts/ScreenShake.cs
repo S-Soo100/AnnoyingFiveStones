@@ -23,6 +23,22 @@ public class ScreenShake : MonoBehaviour
     private Vector3 restPosition;
     private Coroutine routine;
 
+    // 2026-12-08 줌 펀치 (분석서-타격감3종 §2) — 흔들림과 따로 돈다(히트스톱 **동안** 움직여야 해서).
+    private Camera cam;
+    private Coroutine zoomRoutine;
+    private float restOrthoSize;
+    private bool zoomed;
+
+    // 2026-12-08 흔들림 끄기 (분석서 §3). 끄는 것은 **카메라 움직임**(흔들림·줌)뿐이고 히트스톱은 남긴다.
+    private const string CameraMotionPrefKey = "ScreenShake";
+
+    /// <summary>카메라 움직임(흔들림·줌) 사용 여부. 설정 창에서 바꾸고 PlayerPrefs에 남는다. 기본 켜짐.</summary>
+    public static bool CameraMotionEnabled
+    {
+        get => PlayerPrefs.GetInt(CameraMotionPrefKey, 1) == 1;
+        set { PlayerPrefs.SetInt(CameraMotionPrefKey, value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
     /// <summary>메인 카메라에 붙은 인스턴스를 얻는다(없으면 만든다).</summary>
     public static ScreenShake Instance
     {
@@ -45,21 +61,77 @@ public class ScreenShake : MonoBehaviour
     /// unscaled 시간으로 돌므로 정지 중에도 움직인다). 실패와 달리 흔들지 않는다 —
     /// 흔들림은 "부정"의 어휘로 남겨둔다.
     /// </summary>
-    public static void PlayClearImpact() => Instance?.Play(0f, 0f, 0.06f);
+    /// 2026-12-08: 같은 순간 화면을 3% 당겼다가 0.25초에 걸쳐 놓는다(줌 펀치). 흔들림이 아니라서 실패와 헷갈리지 않는다.
+    public static void PlayClearImpact() => Instance?.Play(0f, 0f, 0.06f, ClearZoomPunch, ClearZoomReturn);
+
+    private const float ClearZoomPunch = 0.03f;   // orthographicSize × (1 - 0.03) — 줌 인만 한다(화면 밖이 드러나지 않게)
+    private const float ClearZoomReturn = 0.25f;  // 복귀 시간(실시간, ease-out)
 
     /// <param name="duration">흔들림 길이(초, 실시간).</param>
     /// <param name="magnitude">최대 흔들림 폭(월드 유닛). ortho 7 기준 화면 높이가 14다.</param>
     /// <param name="hitStopSeconds">흔들림 직전 정지 길이(초, 실시간).</param>
-    public void Play(float duration, float magnitude, float hitStopSeconds)
+    /// <param name="zoomPunch">줌 펀치 세기(orthographicSize 축소 비율). 0이면 줌 없음.</param>
+    /// <param name="zoomReturn">줌 복귀 시간(초, 실시간).</param>
+    public void Play(float duration, float magnitude, float hitStopSeconds,
+                     float zoomPunch = 0f, float zoomReturn = 0f)
     {
         if (!isActiveAndEnabled) return;
         if (routine != null) { StopCoroutine(routine); Restore(); }
+        StopZoom();
+
+        // 옵션이 꺼져 있으면 카메라를 움직이지 않는다 — 멈춤(히트스톱)만 남는다.
+        if (!CameraMotionEnabled) { magnitude = 0f; zoomPunch = 0f; }
+
         routine = StartCoroutine(Routine(duration, magnitude, hitStopSeconds));
+        if (zoomPunch > 0f && zoomReturn > 0f)
+            zoomRoutine = StartCoroutine(ZoomRoutine(zoomPunch, zoomReturn));
     }
 
     private void Restore()
     {
         transform.localPosition = restPosition;
+    }
+
+    /// <summary>진행 중인 줌을 멈추고 기준 크기로 즉시 되돌린다.</summary>
+    private void StopZoom()
+    {
+        if (zoomRoutine != null)
+        {
+            StopCoroutine(zoomRoutine);
+            zoomRoutine = null;
+        }
+        if (zoomed)
+        {
+            if (cam != null) cam.orthographicSize = restOrthoSize;
+            zoomed = false;
+        }
+    }
+
+    /// <summary>즉시 당긴 뒤 ease-out으로 놓는다. 실시간으로 돈다 — 히트스톱(timeScale=0) 중에도 움직인다.</summary>
+    private IEnumerator ZoomRoutine(float punch, float returnSeconds)
+    {
+        if (cam == null) cam = GetComponent<Camera>();
+        if (cam == null || !cam.orthographic) { zoomRoutine = null; yield break; }
+
+        restOrthoSize = cam.orthographicSize;   // 기준은 줌 시작 때 한 번만 잡는다
+        zoomed = true;
+        float punched = restOrthoSize * (1f - punch);
+        cam.orthographicSize = punched;
+
+        float elapsed = 0f;
+        while (elapsed < returnSeconds)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / returnSeconds);
+            float eased = 1f - (1f - t) * (1f - t);
+            cam.orthographicSize = Mathf.Lerp(punched, restOrthoSize, eased);
+            yield return null;
+        }
+
+        cam.orthographicSize = restOrthoSize;
+        zoomed = false;
+        zoomRoutine = null;
+        Debug.Log($"[ScreenShake] zoom punch end size={restOrthoSize:F2}");
     }
 
     private IEnumerator Routine(float duration, float magnitude, float hitStopSeconds)
@@ -104,5 +176,6 @@ public class ScreenShake : MonoBehaviour
             routine = null;
             Restore();
         }
+        StopZoom();   // 줌 도중 꺼지면 카메라 크기가 당겨진 채 굳는 것을 막는다
     }
 }

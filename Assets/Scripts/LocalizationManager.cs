@@ -84,6 +84,10 @@ public static class LocalizationManager
         ["settings.sfx"]       = ("효과음", "Sound Effect"),
         ["settings.language"]  = ("언어", "Language"),
         ["settings.close"]     = ("닫기", "Close"),
+        // 2026-12-08: 화면 흔들림 끄기 (분석서-타격감3종 §3). 시안에 없는 칸 — 코드에만 추가(사용자 결정).
+        ["settings.shake"]     = ("화면 흔들림", "Screen Shake"),
+        ["settings.on"]        = ("켜짐", "On"),
+        ["settings.off"]       = ("꺼짐", "Off"),
 
         // === 일시정지 ===
         // 시안(Settings 572:588)이 이 창 제목을 "설정"으로 적었다. 내용은 재개/종료를
