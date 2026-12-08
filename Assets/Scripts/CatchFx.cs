@@ -44,6 +44,9 @@ public class CatchFx : MonoBehaviour
 
     private Ray[] pool;
     private int serial;
+    // 연출 난수는 게임 난수(UnityEngine.Random)와 분리한다 — 던지기 회전·낙하 속도·옆 흐름이 전역 Random을 쓰므로
+    // 여기서 뽑으면 시드 고정 검증의 재현이 어긋난다(ScatterFx의 fxRng와 같은 원칙, 리뷰 지적 2026-12-08).
+    private readonly System.Random rng = new System.Random();
     private MaterialPropertyBlock mpb;
     private static Material sharedMat;
     private static Texture2D sharedTex;
@@ -51,9 +54,20 @@ public class CatchFx : MonoBehaviour
     /// <summary>받은 자리(월드)에 불꽃 한 번. 인스턴스가 없으면 만든다.</summary>
     public static void Spawn(Vector3 worldPos)
     {
-        if (instance == null) instance = new GameObject("CatchFx").AddComponent<CatchFx>();
+        EnsureInstance();
         instance.SpawnAt(worldPos);
     }
+
+    private static void EnsureInstance()
+    {
+        if (instance == null) instance = new GameObject("CatchFx").AddComponent<CatchFx>();
+    }
+
+    /// <summary>풀(Quad 40개 + 텍스처)을 게임 시작 때 미리 만든다. 첫 받기 순간에 만들면 바로 그 프레임이 끊긴다
+    /// (리뷰 지적 2026-12-08). 이 게임은 씬을 다시 불러오지 않으므로(GameScene 하나) 시작 때 한 번이면 된다.
+    /// 그래도 씬이 바뀌면 Spawn이 다시 만든다.</summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Prewarm() => EnsureInstance();
 
     private void Awake()
     {
@@ -92,10 +106,10 @@ public class CatchFx : MonoBehaviour
         Debug.Log($"[CatchFx] spawn pos=({worldPos.x:F2},{worldPos.y:F2})");
 
         float step = 360f / RaysPerCatch;
-        float baseAng = Random.Range(0f, step);
+        float baseAng = (float)rng.NextDouble() * step;
         for (int k = 0; k < RaysPerCatch; k++)
         {
-            float deg = baseAng + step * k + Random.Range(-AngleJitterDeg, AngleJitterDeg);
+            float deg = baseAng + step * k + ((float)rng.NextDouble() * 2f - 1f) * AngleJitterDeg;
             float rad = deg * Mathf.Deg2Rad;
             int idx = AcquireSlot();
             ref Ray p = ref pool[idx];

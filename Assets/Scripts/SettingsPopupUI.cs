@@ -3,7 +3,7 @@ using UnityEngine.UI;
 using TMPro;
 
 /// <summary>
-/// 홈(타이틀)에서 여는 설정 창. 항목: BGM · 효과음 · 언어 · 닫기.
+/// 홈(타이틀)에서 여는 설정 창. 항목: BGM · 효과음 · 언어 · 화면 흔들림 · 닫기.
 /// Screen Space Overlay Canvas (sortingOrder=260) — 타이틀(250)·일시정지(200) 위에 표시.
 ///
 /// v18: 옛 검정 박스 → UI 시안 창(Figma Settings 572:588)으로 교체.
@@ -11,11 +11,14 @@ using TMPro;
 /// 이전에는 여기만 옛 스타일로 남아 있었는데, 원인은 창 만드는 코드가
 /// PauseMenuUI 안에만 있어서였다.
 ///
-/// 배치도 시안 그대로다. 슬라이더 2개 + 버튼 2개라 일시정지 창과 칸이 정확히 맞는다:
+/// 배치는 시안(슬라이더 2개 + 버튼 2개, 일시정지 창과 같은 칸)에서 출발했다:
 ///   Slide (150,61)·(150,200) / Button (150,339)·(150,459)  ※ 전부 머리띠 83 아래 기준
 ///
 /// 2026-12-08: 「화면 흔들림」 버튼을 언어 아래(459)에 끼우고 닫기를 579로, 창을 683→803으로 늘렸다
 /// (버튼 간격 120·아래 여백 61 유지). ⚠️ **시안에 없는 칸**이다 — 코드만 바꾸기로 사용자 결정(분석서-타격감3종 §3).
+/// 이때부터 **일시정지 창(683)과 칸이 더 이상 같지 않다.**
+/// 창이 길어져 화면비가 약 3.2:1을 넘는 전체화면(32:9 등)에서는 기본 맞춤(가로·세로 0.5)으로 위아래가 잘린다
+/// → 그때만 세로 맞춤으로 바꾼다(<see cref="FitCanvasToScreen"/>).
 /// </summary>
 public class SettingsPopupUI : MonoBehaviour
 {
@@ -24,6 +27,7 @@ public class SettingsPopupUI : MonoBehaviour
     private const float WinH = 803f;
 
     private Canvas canvas;
+    private CanvasScaler scaler;
     private CanvasGroup rootGroup;
     private TMP_FontAsset koreanFont;
 
@@ -74,7 +78,7 @@ public class SettingsPopupUI : MonoBehaviour
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = 260;
 
-        var scaler = canvasGo.AddComponent<CanvasScaler>();
+        scaler = canvasGo.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1280f, 720f);
         scaler.matchWidthOrHeight = 0.5f;
@@ -167,8 +171,21 @@ public class SettingsPopupUI : MonoBehaviour
                 (LocalizationManager.IsKorean ? "한국어" : "English");
     }
 
+    /// <summary>
+    /// 기본 맞춤(0.5)일 때 캔버스 높이 = √(1280·720·세로/가로). 이것이 창 높이보다 작으면(화면비 약 3.2:1 초과)
+    /// 세로 맞춤(1)으로 바꿔 캔버스 높이를 720으로 고정한다. 16:9·16:10·21:9에서는 0.5 그대로라 모양이 바뀌지 않는다.
+    /// (리뷰 지적 2026-12-08 — 창 모드는 ScreenManager가 16:9로 묶지만 전체화면은 모니터 비율을 그대로 쓴다)
+    /// </summary>
+    private void FitCanvasToScreen()
+    {
+        if (scaler == null || Screen.width <= 0 || Screen.height <= 0) return;
+        float halfMatchH = Mathf.Sqrt(1280f * 720f * Screen.height / Screen.width);
+        scaler.matchWidthOrHeight = halfMatchH < UISkin.Px(WinH) ? 1f : 0.5f;
+    }
+
     public void Open()
     {
+        FitCanvasToScreen();
         isOpen = true;
         rootGroup.alpha = 1f;
         rootGroup.blocksRaycasts = true;

@@ -83,7 +83,11 @@ public class ScreenShake : MonoBehaviour
         if (!CameraMotionEnabled) { magnitude = 0f; zoomPunch = 0f; }
 
         routine = StartCoroutine(Routine(duration, magnitude, hitStopSeconds));
-        if (zoomPunch > 0f && zoomReturn > 0f)
+
+        // 카메라 조건은 여기서 본다. 코루틴 안에서 첫 yield 전에 끝내면 StartCoroutine이 이미 끝난 핸들을 돌려줘
+        // zoomRoutine에 낡은 값이 남는다(리뷰 지적 2026-12-08).
+        if (cam == null) cam = GetComponent<Camera>();
+        if (zoomPunch > 0f && zoomReturn > 0f && cam != null && cam.orthographic)
             zoomRoutine = StartCoroutine(ZoomRoutine(zoomPunch, zoomReturn));
     }
 
@@ -107,12 +111,10 @@ public class ScreenShake : MonoBehaviour
         }
     }
 
-    /// <summary>즉시 당긴 뒤 ease-out으로 놓는다. 실시간으로 돈다 — 히트스톱(timeScale=0) 중에도 움직인다.</summary>
+    /// <summary>즉시 당긴 뒤 ease-out으로 놓는다. 실시간으로 돈다 — 히트스톱(timeScale=0) 중에도 움직인다.
+    /// 호출 전에 Play가 cam(orthographic)을 확인했다.</summary>
     private IEnumerator ZoomRoutine(float punch, float returnSeconds)
     {
-        if (cam == null) cam = GetComponent<Camera>();
-        if (cam == null || !cam.orthographic) { zoomRoutine = null; yield break; }
-
         restOrthoSize = cam.orthographicSize;   // 기준은 줌 시작 때 한 번만 잡는다
         zoomed = true;
         float punched = restOrthoSize * (1f - punch);

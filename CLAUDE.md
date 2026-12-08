@@ -141,7 +141,7 @@ gamedev-skills/awesome-gamedev-agent-skills (Apache-2.0) @ `c6ca6c4`에서 4개�
 
 #### Quad/Mesh 생성
 - `update_component`로 MeshFilter.sharedMesh에 문자열 할당 불가 → **`execute_menu_item("GameObject/3D Object/Quad")` 사용**
-- Quad 기본 노말은 (0,0,-1) → 카메라(z=-10) 방향. **회전하지 않는다**
+- Quad 기본 노말은 (0,0,-1) → 카메라(z=-10) 방향. **X·Y축으로 회전하지 않는다**(노말이 카메라를 벗어나 안 보인다). 화면 안에서 방향만 돌리는 **Z축 회전은 노말이 그대로라 허용**(예: `CatchFx` 빛살)
 
 ### 3. 새 기능 구현 (Critical) — 이 프로젝트의 보충 규칙
 
