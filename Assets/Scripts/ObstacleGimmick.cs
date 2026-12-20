@@ -10,6 +10,8 @@ using UnityEngine;
 /// 2026-10-30 기획 피드백 "왼쪽이 비어 장애물이 역할을 못 한다": 배치를 화면 AABB(MatRect) 근사에서
 /// **보드 좌표(BoardSpace)** 로 옮겼다. 구 방식은 자가 늘 중심 오른쪽·우상향이라 왼쪽이 비었고,
 /// 사각형 모서리 기준이라 뒤쪽 지우개가 사다리꼴 밖(매트 밖)에 떴다. 개수·크기·판정 반경은 그대로다.
+///
+/// 2026-12-21: Resources/Models/Obstacles/에 Ruler·Pen·Eraser·Ball 모델이 있으면 도형 대신 그것을 보여준다(ModelSlot).
 /// </summary>
 public class ObstacleGimmick : StageGimmick
 {
@@ -27,6 +29,8 @@ public class ObstacleGimmick : StageGimmick
         movingBalls.Clear();
         SpawnObstacles();
     }
+
+    private const string ModelFolder = "Models/Obstacles/";
 
     // 보드 좌표 배치 상수 (보드 단위: x ±8, y ±4.5, +y=앞)
     private const float RulerHalfLen = 4.2f;                    // 자 반길이
@@ -125,6 +129,8 @@ public class ObstacleGimmick : StageGimmick
         obs.localEndB = new Vector3( 0.5f, 0f, 0f);
         obs.hitRadius = 0.35f;
 
+        ModelSlot.TryAttach(go, ModelFolder + "Ruler", 0, go.transform.localScale.x);
+
         // 월드 좌표 양 끝점 저장 (돌 겹침 보정용)
         rulerWorldA = go.transform.TransformPoint(obs.localEndA);
         rulerWorldB = go.transform.TransformPoint(obs.localEndB);
@@ -158,6 +164,8 @@ public class ObstacleGimmick : StageGimmick
         obs.localEndB = new Vector3(0f,  1f, 0f);
         obs.hitRadius = 0.3f;
 
+        ModelSlot.TryAttach(go, ModelFolder + "Pen", 1, go.transform.localScale.y * 2f); // Cylinder는 높이가 2
+
         obstacles.Add(go);
     }
 
@@ -182,6 +190,8 @@ public class ObstacleGimmick : StageGimmick
         obs.type = Obstacle.ObstacleType.Static;
         obs.shape = ObstacleShape.Point;
         obs.hitRadius = 0.8f;
+
+        ModelSlot.TryAttach(go, ModelFolder + "Eraser", 0, go.transform.localScale.x);
 
         obstacles.Add(go);
     }
@@ -224,6 +234,8 @@ public class ObstacleGimmick : StageGimmick
             float fastBonus = (i == 1) ? 1.5f : 2.0f;
             obs.moveSpeed = Random.Range(0.6f, 1.0f) * ballSpeedMul * fastBonus; // v7-3: 6단 1.4x 적용
             obs.hitRadius = 0.35f;
+
+            ModelSlot.TryAttach(go, ModelFolder + "Ball", 0, go.transform.localScale.x);
 
             movingBalls.Add(obs);
             obstacles.Add(go);

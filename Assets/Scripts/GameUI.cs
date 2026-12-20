@@ -43,6 +43,7 @@ public class GameUI : MonoBehaviour
     private TextMeshProUGUI overlayMainText;
     private TextMeshProUGUI overlaySubText;
     private CanvasGroup overlayGroup;
+    private Image overlayClearArt;  // CLEAR 글자 그림(Resources/UI/clear). 없으면 글자로 찍는다
 
     private Coroutine guideCoroutine;
     private Coroutine overlayCoroutine;
@@ -486,6 +487,13 @@ public class GameUI : MonoBehaviour
         mainRt.anchorMax = new Vector2(1f, 0.65f);
         mainRt.sizeDelta = Vector2.zero;
 
+        // CLEAR 글자 그림 자리 — 글자와 같은 곳에 놓고 둘 중 하나만 켠다.
+        var clearGo = CreateUIObject("OverlayClearArt", container.transform);
+        overlayClearArt = clearGo.AddComponent<Image>();
+        overlayClearArt.raycastTarget = false;
+        overlayClearArt.rectTransform.anchorMin = overlayClearArt.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+        clearGo.SetActive(false);
+
         // 서브 텍스트
         var subGo = CreateUIObject("OverlaySub", container.transform);
         overlaySubText = subGo.AddComponent<TextMeshProUGUI>();
@@ -842,6 +850,8 @@ public class GameUI : MonoBehaviour
         // 시안대로 **스프라이트 교체**로만 상태를 표시한다(클리어=초록, 미클리어=하늘색).
         // ⚠️ 한때 현재 단을 1.08배로 키웠었다. 시안에 "현재" 표시가 없어 방금 깬 단과
         // 지금 하는 단이 구분되지 않기 때문이다. 디자이너 확인 결과 시안대로 확정.
+        // 2026-12-21: 디자이너가 "현재"를 따로 그리기로 했다. Resources/UI에 dot_done·dot_current·dot_next가
+        // 들어오면 그 그림을 쓰고(5단은 _big이 있으면 그것), 없는 상태는 지금처럼 코드로 그린다.
         for (int i = 0; i < 5; i++)
         {
             if (progressDots[i] == null) continue;
@@ -849,15 +859,24 @@ public class GameUI : MonoBehaviour
             bool cleared = stage < currentStage;
             int size = DotPx((i == 4) ? DotLarge : DotSmall);
 
-            progressDots[i].sprite = UISkin.Dot(size, cleared);
+            bool current = stage == currentStage;
+            string slot = cleared ? "dot_done" : current ? "dot_current" : "dot_next";
+            Sprite big = i == 4 ? UIArt.Load(slot + "_big") : null;
+            Sprite art = big != null ? big : UIArt.Load(slot);
+            float artScale = i == 4 && big == null ? DotLarge / DotSmall : 1f;   // 큰 원 그림이 없으면 작은 것을 키운다
+
+            progressDots[i].sprite = art != null ? art : UISkin.Dot(size, cleared);
+            progressDots[i].rectTransform.sizeDelta = art != null
+                ? UIArt.GameSize(art) * artScale
+                : Vector2.one * UISkin.GamePx(size);
             // v20: 미래 단 0.55는 밝은 하늘 위에서 원 자체가 사라졌다(직접 플레이 검증).
             // "아직 아니다"는 기색은 유지하되 실루엣은 남는 0.8로.
-            progressDots[i].color = stage > currentStage ? new Color(1f, 1f, 1f, 0.8f) : Color.white;
+            progressDots[i].color = art == null && stage > currentStage ? new Color(1f, 1f, 1f, 0.8f) : Color.white;
             progressDots[i].transform.localScale = Vector3.one;
 
             ApplyNumberGradient(dotNumbers[i],
-                cleared ? UISkin.DotNumClearTop : UISkin.DotNumTop,
-                cleared ? UISkin.DotNumClearBottom : UISkin.DotNumBottom);
+                cleared ? UISkin.DotNumClearTop : current ? UISkin.DotNumCurrentTop : UISkin.DotNumTop,
+                cleared ? UISkin.DotNumClearBottom : current ? UISkin.DotNumCurrentBottom : UISkin.DotNumBottom);
         }
     }
 
@@ -1035,42 +1054,85 @@ public class GameUI : MonoBehaviour
         overlayCoroutine = null;
     }
 
+    // ── CLEAR "쿠쿵" 타이밍 (2026-12-21, 디자이너 피드백 "쿠쿵 하는 느낌") ──
+    // 쿠: 크게 날아와 찍힌다 → 살짝 떠오른다 → 쿵: 납작하게 한 번 더 눌리고 제자리로.
+    // 첫 박자 길이는 줌이 다 당겨지는 시간(ScreenShake.ClearZoomIn)과 같다. 글자와 카메라가 함께 도착해야 한 방으로 읽힌다.
+    private const float ClearHit1 = ScreenShake.ClearZoomIn;
+    private const float ClearLift = 0.09f, ClearHit2 = 0.06f, ClearSettle = 0.20f;
+    private const float ClearFromScale = 2.1f, ClearLiftScale = 1.16f;
+    private static readonly Vector2 ClearSquash = new Vector2(1.10f, 0.82f);
+    private const float ClearDim = 0.3f, ClearDimHit = 0.5f;   // "쿵" 순간만 뒤가 어두워진다
+
     private IEnumerator DoClear()
     {
-        overlayMainText.text = "CLEAR!";
+        var gold = new Color(1f, 0.84f, 0f, 1f);
+        Sprite art = UIArt.Load("clear");
+        overlayClearArt.gameObject.SetActive(art != null);
+        if (art != null)
+        {
+            overlayClearArt.sprite = art;
+            overlayClearArt.rectTransform.sizeDelta = UIArt.GameSize(art);
+        }
+        overlayMainText.text = art != null ? "" : "CLEAR!";
         overlayMainText.fontSize = 80;
+        overlayMainText.color = gold;
         overlaySubText.text = "";
-        overlayBg.color = new Color(0, 0, 0, 0.3f);
+        overlayBg.color = new Color(0, 0, 0, ClearDim);
         overlayGroup.alpha = 1f;
 
-        // v20: 등장 스탬프 — 크게 시작해 제자리에 찍힌다(1.3→1.0, EaseOut).
-        // unscaled로 돈다: ShowClear의 히트스톱(timeScale=0) **동안** 찍히는 게 연출의 핵심이다.
-        var mainRt = overlayMainText.rectTransform;
-        float stamp = 0f;
-        const float StampDuration = 0.12f;
-        while (stamp < StampDuration)
+        // unscaled로 돈다: ShowClear의 히트스톱(timeScale=0) **동안**에도 글자는 움직여야 한다.
+        RectTransform rt = art != null ? overlayClearArt.rectTransform : overlayMainText.rectTransform;
+        const float Total = ClearHit1 + ClearLift + ClearHit2 + ClearSettle;
+        for (float t = 0f; t < Total; t += ScreenShake.ClearStep)
         {
-            stamp += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(stamp / StampDuration);
-            float eased = 1f - (1f - t) * (1f - t);
-            mainRt.localScale = Vector3.one * Mathf.Lerp(1.3f, 1f, eased);
-            overlayMainText.color = new Color(1f, 0.84f, 0f, 1f);
+            Vector2 s = ClearStampScale(t, out float weight);
+            rt.localScale = new Vector3(s.x, s.y, 1f);
+            overlayBg.color = new Color(0, 0, 0, Mathf.Lerp(ClearDim, ClearDimHit, weight));
             yield return null;
         }
-        mainRt.localScale = Vector3.one;
+        rt.localScale = Vector3.one;
+        overlayBg.color = new Color(0, 0, 0, ClearDim);
 
-        // 금색 밝기 펄스
+        // 금색 밝기 펄스 (그림은 디자이너가 정한 색 그대로 둔다)
         float elapsed = 0f;
         while (elapsed < 1.5f)
         {
             elapsed += Time.deltaTime;
-            float pulse = 0.8f + 0.2f * Mathf.Sin(elapsed * 4f);
-            overlayMainText.color = new Color(1f, 0.84f, 0f, pulse);
+            if (art == null) overlayMainText.color = new Color(gold.r, gold.g, gold.b, 0.8f + 0.2f * Mathf.Sin(elapsed * 4f));
             yield return null;
         }
 
         overlayGroup.alpha = 0f;
+        overlayClearArt.gameObject.SetActive(false);
         overlayCoroutine = null;
+    }
+
+    /// <summary>시작 후 t초의 글자 크기(가로, 세로). weight는 "쿵"의 무게(0~1) — 배경 어둡기에 쓴다.</summary>
+    private static Vector2 ClearStampScale(float t, out float weight)
+    {
+        weight = 0f;
+        if (t < ClearHit1)                                  // 쿠: 점점 빨라지며 내리꽂힌다
+        {
+            float k = t / ClearHit1;
+            return Vector2.one * Mathf.Lerp(ClearFromScale, 1f, k * k);
+        }
+        t -= ClearHit1;
+        if (t < ClearLift)                                  // 떠오른다
+        {
+            float k = t / ClearLift;
+            return Vector2.one * Mathf.Lerp(1f, ClearLiftScale, 1f - (1f - k) * (1f - k));
+        }
+        t -= ClearLift;
+        if (t < ClearHit2)                                  // 쿵: 눌린다
+        {
+            float k = t / ClearHit2;
+            weight = k * k;
+            return Vector2.Lerp(Vector2.one * ClearLiftScale, ClearSquash, k * k);
+        }
+        float e = Mathf.Clamp01((t - ClearHit2) / ClearSettle);   // 제자리로
+        e = 1f - (1f - e) * (1f - e) * (1f - e);
+        weight = 1f - e;
+        return Vector2.Lerp(ClearSquash, Vector2.one, e);
     }
 
     private IEnumerator DoFail(string reason)
@@ -1256,6 +1318,7 @@ public class GameUI : MonoBehaviour
             // v20: DoClear 스탬프가 중간에 끊기면 1.3배로 굳는다 — 다음 연출이 물려받지 않게.
             overlayMainText.rectTransform.localScale = Vector3.one;
         }
+        if (overlayClearArt != null) overlayClearArt.gameObject.SetActive(false);
         if (overlaySubText != null)
             overlaySubText.color = Color.white;
     }

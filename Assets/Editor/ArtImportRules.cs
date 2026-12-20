@@ -19,12 +19,14 @@ public class ArtImportRules : AssetPostprocessor
         "Assets/Resources/Columbarium/",
     };
 
+    private const string UIFolder = "Assets/Resources/UI/";   // UIArt가 읽는 작은 그림
     private const string StageArtFolder = "Assets/Resources/StageBackgrounds/Life/v2/";
 
     private void OnPreprocessTexture()
     {
         if (!assetImporter.importSettingsMissing) return;
-        if (System.Array.Exists(Folders, f => assetPath.StartsWith(f))) Apply((TextureImporter)assetImporter);
+        if (assetPath.StartsWith(UIFolder)) ApplyUI((TextureImporter)assetImporter);
+        else if (System.Array.Exists(Folders, f => assetPath.StartsWith(f))) Apply((TextureImporter)assetImporter);
     }
 
     public static void Apply(TextureImporter ti)
@@ -34,6 +36,16 @@ public class ArtImportRules : AssetPostprocessor
         ti.wrapMode = TextureWrapMode.Clamp;                              // 가장자리에 반대편 색이 번지지 않게
         ti.textureCompression = TextureImporterCompression.CompressedHQ;  // 같은 용량에 화질이 더 좋은 방식
         ti.maxTextureSize = 2048;
+    }
+
+    /// <summary>UI 그림은 화면의 2배로 받아 줄여 그린다. 줄일 때 거칠어지지 않게 밉맵을 켜고, 작으니 압축하지 않는다.</summary>
+    private static void ApplyUI(TextureImporter ti)
+    {
+        ti.npotScale = TextureImporterNPOTScale.None;
+        ti.mipmapEnabled = true;
+        ti.wrapMode = TextureWrapMode.Clamp;
+        ti.alphaIsTransparency = true;                                    // 투명한 가장자리에 검은 테가 생기지 않게
+        ti.textureCompression = TextureImporterCompression.Uncompressed;
     }
 
     /// <summary>나이별 배경·놀이판은 화면에 꽉 채워 그린다. 비율이 다르면 찌그러지니 바로 알려 준다.</summary>

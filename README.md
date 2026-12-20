@@ -41,7 +41,9 @@ Play 중에 위쪽 메뉴 **Tools**에서 고릅니다.
 | 효과음 | `Assets/Resources/SFX/` |
 | 화면에 나오는 글자 | `Assets/Scripts/LocalizationManager.cs` |
 | UI 색·크기 | `Assets/Scripts/UISkin.cs` |
-| 단 표시(1~5 동그라미), CLEAR 글자 | `Assets/Scripts/GameUI.cs` |
+| 단 표시(1~5 동그라미), CLEAR 글자 그림 | `Assets/Resources/UI/`에 PNG 추가 ([이름과 크기](docs/디자이너-발주-스펙.md)) |
+| CLEAR "쿠쿵" 움직임 | `Assets/Scripts/GameUI.cs`의 `ClearHit1` 부근 숫자 |
+| 30살 방해물 모델 | `Assets/Resources/Models/Obstacles/`에 FBX 추가 ([이름과 방향](docs/디자이너-발주-스펙.md)) |
 | 클리어할 때 화면 줌 | `Assets/Scripts/ScreenShake.cs`의 `ZoomRoutine` |
 | 돌을 받을 때 불꽃 | `Assets/Scripts/CatchFx.cs` |
 

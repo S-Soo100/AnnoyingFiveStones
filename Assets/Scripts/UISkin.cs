@@ -138,6 +138,9 @@ public static class UISkin
     /// <summary>단 숫자 그라디언트(위→아래). 기본 / 클리어.</summary>
     public static readonly Color32 DotNumTop = new Color32(0xA4, 0xD5, 0xE3, 0xFF);
     public static readonly Color32 DotNumBottom = new Color32(0x08, 0x8D, 0xA6, 0xFF);
+    /// <summary>현재 단 숫자. 지금은 미완료와 같은 색 — 현재 단 시안(UI/dot_current)이 오면 함께 정한다.</summary>
+    public static readonly Color32 DotNumCurrentTop = DotNumTop;
+    public static readonly Color32 DotNumCurrentBottom = DotNumBottom;
     public static readonly Color32 DotNumClearTop = new Color32(0x1F, 0xC8, 0x43, 0xFF);
     public static readonly Color32 DotNumClearBottom = new Color32(0x02, 0x72, 0x0A, 0xFF);
 

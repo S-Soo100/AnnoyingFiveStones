@@ -61,11 +61,19 @@ public class ScreenShake : MonoBehaviour
     /// unscaled 시간으로 돌므로 정지 중에도 움직인다). 실패와 달리 흔들지 않는다 —
     /// 흔들림은 "부정"의 어휘로 남겨둔다.
     /// </summary>
-    /// 2026-12-08: 같은 순간 화면을 3% 당겼다가 0.25초에 걸쳐 놓는다(줌 펀치). 흔들림이 아니라서 실패와 헷갈리지 않는다.
+    /// 2026-12-08: 같은 순간 화면을 3% 당겼다가 놓는다(줌 펀치). 흔들림이 아니라서 실패와 헷갈리지 않는다.
+    /// 2026-12-21: 디자이너 피드백 "세기는 적당한데 이징을 부드럽게" — 한 프레임에 튀던 것을 0.1초에 걸쳐 당기고,
+    /// 놓는 쪽은 처음과 끝을 모두 부드럽게 했다. 세기(3%)는 그대로다.
     public static void PlayClearImpact() => Instance?.Play(0f, 0f, 0.06f, ClearZoomPunch, ClearZoomReturn);
 
+    /// <summary>줌이 다 당겨지는 시간(초, 실시간). CLEAR 글자가 처음 찍히는 순간과 같다(GameUI.DoClear).</summary>
+    public const float ClearZoomIn = 0.10f;
+
+    /// <summary>CLEAR 연출의 한 프레임 진행량. 잠깐 끊겨도 0.1초짜리 첫 박자가 통째로 건너뛰지 않게 제한한다.</summary>
+    public static float ClearStep => Mathf.Min(Time.unscaledDeltaTime, 1f / 30f);
+
     private const float ClearZoomPunch = 0.03f;   // orthographicSize × (1 - 0.03) — 줌 인만 한다(화면 밖이 드러나지 않게)
-    private const float ClearZoomReturn = 0.25f;  // 복귀 시간(실시간, ease-out)
+    private const float ClearZoomReturn = 0.45f;  // 복귀 시간(실시간, 처음과 끝이 부드럽게)
 
     /// <param name="duration">흔들림 길이(초, 실시간).</param>
     /// <param name="magnitude">최대 흔들림 폭(월드 유닛). ortho 7 기준 화면 높이가 14다.</param>
@@ -111,22 +119,27 @@ public class ScreenShake : MonoBehaviour
         }
     }
 
-    /// <summary>즉시 당긴 뒤 ease-out으로 놓는다. 실시간으로 돈다 — 히트스톱(timeScale=0) 중에도 움직인다.
+    /// <summary>부드럽게 당긴 뒤 부드럽게 놓는다. 실시간으로 돈다 — 히트스톱(timeScale=0) 중에도 움직인다.
     /// 호출 전에 Play가 cam(orthographic)을 확인했다.</summary>
     private IEnumerator ZoomRoutine(float punch, float returnSeconds)
     {
         restOrthoSize = cam.orthographicSize;   // 기준은 줌 시작 때 한 번만 잡는다
         zoomed = true;
         float punched = restOrthoSize * (1f - punch);
-        cam.orthographicSize = punched;
 
         float elapsed = 0f;
+        while (elapsed < ClearZoomIn)
+        {
+            elapsed += ClearStep;
+            cam.orthographicSize = Mathf.SmoothStep(restOrthoSize, punched, elapsed / ClearZoomIn);
+            yield return null;
+        }
+
+        elapsed = 0f;
         while (elapsed < returnSeconds)
         {
             elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / returnSeconds);
-            float eased = 1f - (1f - t) * (1f - t);
-            cam.orthographicSize = Mathf.Lerp(punched, restOrthoSize, eased);
+            cam.orthographicSize = Mathf.SmoothStep(punched, restOrthoSize, elapsed / returnSeconds);
             yield return null;
         }
 
