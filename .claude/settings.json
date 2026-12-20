@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.claude/hooks/caof-reminder.sh image",
+            "command": "if [ -x ~/.claude/hooks/caof-reminder.sh ]; then ~/.claude/hooks/caof-reminder.sh image; fi",
             "statusMessage": "CAOF 체크 중..."
           }
         ]

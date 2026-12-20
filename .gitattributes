@@ -1,0 +1,34 @@
+# 줄바꿈은 저장소에 LF로 통일한다 (맥·윈도우 섞여도 diff가 안 부풀게)
+* text=auto
+
+*.cs      text eol=lf diff=csharp
+*.shader  text eol=lf
+*.hlsl    text eol=lf
+*.cginc   text eol=lf
+*.json    text eol=lf
+*.md      text eol=lf
+*.sh      text eol=lf
+
+# Unity가 YAML로 쓰는 파일. unityyamlmerge는 Git에 병합 도구를 등록한 컴퓨터에서만 동작하고, 등록 안 했으면 일반 병합으로 처리된다.
+*.unity       text eol=lf merge=unityyamlmerge
+*.prefab      text eol=lf merge=unityyamlmerge
+*.asset       text eol=lf merge=unityyamlmerge
+*.mat         text eol=lf merge=unityyamlmerge
+*.meta        text eol=lf merge=unityyamlmerge
+
+# 그림·소리·모델·폰트는 건드리지 않는다
+*.png  binary
+*.jpg  binary
+*.psd  binary
+*.wav  binary
+*.ogg  binary
+*.mp3  binary
+*.fbx  binary
+*.obj  binary
+*.stl  binary
+*.ttf  binary
+*.otf  binary
+*.url  -text
+
+# 외부에서 받은 라이선스 원문은 그대로 둔다
+Assets/Audio/**/License.txt  -text
