@@ -529,16 +529,17 @@ public class GameUI : MonoBehaviour
     /// 기울기는 시안 렌더와 2.35°/5°/8° 후보를 합성 대조해 **5°**로 맞췄다.
     /// 사진은 새 에셋이 아니라 **게임이 쓰던 인생 배경 그대로**다(age10 교실 · age25 책상) —
     /// 시안 렌더와 대조표를 눈으로 맞춰 확인했다. "네가 지나온 배경"이라 의미도 맞는다.
+    /// 2026-12-21: 경로를 StageConfig에서 읽는다 — 배경 그림이 바뀌면 이 사진도 함께 바뀐다.
     /// </summary>
     private void CreateCreditCards(Transform parent)
     {
-        creditCardL = CreateCreditCard(parent, "CreditCardL", "StageBackgrounds/Life/age10",
+        creditCardL = CreateCreditCard(parent, "CreditCardL", StageConfig.Get(1),   // 10살 교실
                                        cx: -0.3f + 440f, cy: 301.66f + 243.5f, angle: 5f);
-        creditCardR = CreateCreditCard(parent, "CreditCardR", "StageBackgrounds/Life/age25",
+        creditCardR = CreateCreditCard(parent, "CreditCardR", StageConfig.Get(4),   // 25살 책상
                                        cx: 1021.34f + 440f, cy: 179.87f + 243.5f, angle: -5f);
     }
 
-    private GameObject CreateCreditCard(Transform parent, string name, string texPath,
+    private GameObject CreateCreditCard(Transform parent, string name, StageConfig config,
                                         float cx, float cy, float angle)
     {
         const float CardW = 880f, CardH = 487f, Border = 14f;
@@ -557,20 +558,27 @@ public class GameUI : MonoBehaviour
         rt.anchoredPosition = new Vector2(UISkin.GamePx(cx - 960f), UISkin.GamePx(540f - cy));
         rt.localRotation = Quaternion.Euler(0f, 0f, angle);
 
-        var photoGo = CreateUIObject("Photo", cardGo.transform);
-        var photo = photoGo.AddComponent<Image>();
-        photo.sprite = LoadSprite(texPath);
-        photo.raycastTarget = false;
-        if (photo.sprite == null) photo.color = new Color(0.2f, 0.2f, 0.2f, 1f);
-        var prt = photoGo.GetComponent<RectTransform>();
-        prt.anchorMin = Vector2.zero;
-        prt.anchorMax = Vector2.one;
-        prt.offsetMin = new Vector2(UISkin.GamePx(Border), UISkin.GamePx(Border));
-        prt.offsetMax = new Vector2(-UISkin.GamePx(Border), -UISkin.GamePx(Border));
+        AddCreditPhoto(cardGo.transform, "Photo", config.BackgroundImage, Border);
+        if (!string.IsNullOrEmpty(config.BoardImage))     // 책상은 배경과 따로 된 레이어다
+            AddCreditPhoto(cardGo.transform, "Board", config.BoardImage, Border);
 
         cardGo.SetActive(false);
         if (name.EndsWith("L")) creditCardGroupL = group; else creditCardGroupR = group;
         return cardGo;
+    }
+
+    private void AddCreditPhoto(Transform card, string name, string texPath, float border)
+    {
+        var photoGo = CreateUIObject(name, card);
+        var photo = photoGo.AddComponent<Image>();
+        photo.sprite = LoadSprite(texPath);
+        photo.raycastTarget = false;
+        if (photo.sprite == null) photo.color = name == "Photo" ? new Color(0.2f, 0.2f, 0.2f, 1f) : Color.clear;
+        var prt = photoGo.GetComponent<RectTransform>();
+        prt.anchorMin = Vector2.zero;
+        prt.anchorMax = Vector2.one;
+        prt.offsetMin = new Vector2(UISkin.GamePx(border), UISkin.GamePx(border));
+        prt.offsetMax = new Vector2(-UISkin.GamePx(border), -UISkin.GamePx(border));
     }
 
     // ==========================================================

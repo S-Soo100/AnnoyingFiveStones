@@ -13,21 +13,8 @@ public class LifePanoramaUI : MonoBehaviour
 {
     public static LifePanoramaUI Instance { get; private set; }
 
-    // 인생 순서대로 흘려보낼 배경 (Resources 경로). 학창 → 청년 → 중년.
-    // v10: 나이대별 배경 10장 (5년 단위, figma-export → Resources/StageBackgrounds/Life/)
-    private static readonly string[] bgPaths = new string[]
-    {
-        "StageBackgrounds/Life/age10",
-        "StageBackgrounds/Life/age15",
-        "StageBackgrounds/Life/age20",
-        "StageBackgrounds/Life/age25",
-        "StageBackgrounds/Life/age30",
-        "StageBackgrounds/Life/age35",
-        "StageBackgrounds/Life/age40",
-        "StageBackgrounds/Life/age45",
-        "StageBackgrounds/Life/age50",
-        "StageBackgrounds/Life/age55",
-    };
+    // 흘려보낼 그림은 StageConfig가 정한다(게임 화면과 같은 배경 + 놀이판). 경로를 여기 따로 적어 두었더니
+    // 배경을 새 그림으로 바꾼 뒤에도 주마등만 옛 회색 렌더로 남아 있었다(2026-12-21).
 
     private const float PerImageSeconds = 1.4f; // 이미지당 흐름 시간 (10장 → 총 ~12.6초)
     private const float FadeSeconds     = 0.5f;
@@ -142,18 +129,22 @@ public class LifePanoramaUI : MonoBehaviour
         float cursorX = 0f;
         var cardCenters = new List<float>();
         int idx = 0;
-        for (int i = 0; i < bgPaths.Length; i++)
+        for (int stage = 1; stage <= StageConfig.TotalStages; stage++)
         {
-            var tex = Resources.Load<Texture2D>(bgPaths[i]);
+            var config = StageConfig.Get(stage);
+            var tex = Resources.Load<Texture2D>(config.BackgroundImage);
             if (tex == null)
             {
-                Debug.LogWarning($"[LifePanoramaUI] 배경 로드 실패: {bgPaths[i]}");
+                Debug.LogWarning($"[LifePanoramaUI] 배경 로드 실패: {config.BackgroundImage}");
                 continue; // 로드 실패 → 카드·커서 모두 건너뜀. 인덱스 정합 유지.
             }
             var imgGo = new GameObject($"Bg_{idx}", typeof(RectTransform));
             imgGo.transform.SetParent(contentGo.transform, false);
-            var raw = imgGo.AddComponent<RawImage>();
-            raw.texture = tex;
+            // 배경 그림의 투명한 부분에는 게임처럼 그 나이의 하늘색이 비친다
+            imgGo.AddComponent<Image>().color = Color.Lerp(config.SkyBottom, config.SkyTop, 0.5f);
+            AddLayer(imgGo.transform, tex);
+            if (!string.IsNullOrEmpty(config.BoardImage))
+                AddLayer(imgGo.transform, Resources.Load<Texture2D>(config.BoardImage));
             var rt = imgGo.GetComponent<RectTransform>();
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
             rt.pivot = new Vector2(0f, 0.5f);
@@ -179,5 +170,17 @@ public class LifePanoramaUI : MonoBehaviour
         }
 
         canvasGo.SetActive(false);
+    }
+
+    /// <summary>카드를 꽉 채우는 그림 한 겹. 배경과 놀이판은 같은 프레임이라 그대로 포개면 게임 화면이 된다.</summary>
+    private static void AddLayer(Transform card, Texture2D tex)
+    {
+        if (tex == null) return;
+        var go = new GameObject(tex.name, typeof(RectTransform));
+        go.transform.SetParent(card, false);
+        go.AddComponent<RawImage>().texture = tex;
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
+        rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
     }
 }
