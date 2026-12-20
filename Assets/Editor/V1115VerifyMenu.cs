@@ -25,7 +25,7 @@ public static class V1115VerifyMenu
     [MenuItem("Tools/검증 1115/전체 실행")]
     public static void RunAll() => Start(All());
 
-    private static void Start(IEnumerator r)
+    internal static void Start(IEnumerator r)
     {
         if (!Application.isPlaying) { Debug.LogError("[V1115] Play 중에만 동작"); return; }
         // MCP로 몰면 에디터가 백그라운드 → runInBackground=false면 게임 루프가 안 돈다 (런타임 값만, 설정 파일 불변)
@@ -227,7 +227,7 @@ public static class V1115VerifyMenu
     }
 
     /// <summary>게임 뷰 캡처 → 프로젝트 Temp/ (git 무시, 에디터 종료 시 정리).</summary>
-    private static void Shot(string name)
+    internal static void Shot(string name)
     {
         string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "Temp", name));
         ScreenCapture.CaptureScreenshot(path);
@@ -235,10 +235,10 @@ public static class V1115VerifyMenu
     }
 
     // ── 공통 ─────────────────────────────────────────────────────────────
-    private static GameManager GM => GameManager.Instance;
-    private static HandController Hand => Object.FindFirstObjectByType<HandController>(FindObjectsInactive.Include);
+    internal static GameManager GM => GameManager.Instance;
+    internal static HandController Hand => Object.FindFirstObjectByType<HandController>(FindObjectsInactive.Include);
 
-    private static IEnumerator Wait(float sec) { float t0 = Time.time; while (Time.time - t0 < sec) yield return null; }
+    internal static IEnumerator Wait(float sec) { float t0 = Time.time; while (Time.time - t0 < sec) yield return null; }
 
     private static IEnumerator WaitScatterReady()
     {
@@ -247,7 +247,7 @@ public static class V1115VerifyMenu
     }
 
     /// <summary>나이(loop)·단(stage)으로 가서 시드 뿌리기 → PickThrowStone까지.</summary>
-    private static IEnumerator Prep(int loop, int stage)
+    internal static IEnumerator Prep(int loop, int stage)
     {
         var s = GameSession.Instance;
         s.CurrentLoop = loop;
@@ -267,11 +267,11 @@ public static class V1115VerifyMenu
         yield return null;
     }
 
-    private static List<Stone> OnBoard()
+    internal static List<Stone> OnBoard()
         => GM.Stones.Where(st => st != null && st.gameObject.activeSelf && st.CurrentState == Stone.State.OnBoard).ToList();
 
     /// <summary>손바닥 중심을 target(화면 좌표)에 맞춘다 — 판정 중심은 손 transform이 아니라 손바닥이다.</summary>
-    private static void PlacePalm(Vector3 target)
+    internal static void PlacePalm(Vector3 target)
     {
         var h = Hand;
         for (int i = 0; i < 3; i++)
@@ -284,7 +284,7 @@ public static class V1115VerifyMenu
     private static int CountUnder(List<Stone> stones) => stones.Count(st => Hand.DebugIsStoneUnderHand(st));
 
     /// <summary>손바닥을 올렸을 때 그 돌 하나만 덮이는 돌.</summary>
-    private static List<Stone> SoloStones(List<Stone> stones)
+    internal static List<Stone> SoloStones(List<Stone> stones)
     {
         var r = new List<Stone>();
         foreach (var st in stones)
@@ -320,7 +320,7 @@ public static class V1115VerifyMenu
         }
     }
 
-    private static IEnumerator ThrowFromPick()
+    internal static IEnumerator ThrowFromPick()
     {
         // 던질 돌: 손바닥에 하나만 덮이는 돌 위에서 누른다 → 실제 경로로 Throw 전환 → 클릭으로 던지기
         var board = OnBoard();

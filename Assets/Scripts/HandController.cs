@@ -228,6 +228,8 @@ public partial class HandController : MonoBehaviour
             UpdatePosition();
         }
 
+        UpdateRestFold();
+
         // v18: 위치가 확정된 뒤 한 번만 갱신한다. ApplyBoardPerspective에 두면 받기/5단처럼
         // 그게 호출되지 않는 모드에서 그림자가 마지막 위치에 얼어붙는다.
         UpdateHandShadow();
@@ -886,6 +888,7 @@ public partial class HandController : MonoBehaviour
         // 받기 자세는 항상 펼친 손이므로 측정 전에 접힘을 즉시 푼다.
         if (fingerFoldCoroutine != null) { StopCoroutine(fingerFoldCoroutine); fingerFoldCoroutine = null; }
         handModel.Rig?.ResetAll();
+        appliedRestFold = 0f;
 
         // 배율 1에서 **지금 자세의** 화면 손끝 반경을 잰 뒤, 그 값이 판정 반경이 되도록 다시 건다.
         // 받기 자세는 손을 눕히므로(-60°) 정면 길이로 계산하면 실제보다 크게 나온다.
@@ -1229,11 +1232,50 @@ public partial class HandController : MonoBehaviour
             case HandPose.PointMiddle:
                 targets = new float[] { 1f, 1f, 0f, 1f, 1f };   // 중지만 펼침
                 break;
-            default: // Open
-                targets = new float[] { 0f, 0f, 0f, 0f, 0f };
-                break;
+            default: // Open = 지금 단계의 쉬는 자세(줍기 단계는 반쯤 오므린 손)
+                IsPointing = false;
+                AnimateFingerFold(false);
+                return;
         }
+        IsPointing = true;
         StartFingerFold(targets);
+    }
+
+    // ── 2026-12-21 쉬는 손 자세 (김그린 피드백 "손가락까지가 터치박스인 줄 알았다") ──
+    // 줍기 판정은 손바닥(반경 0.35)인데 편 손은 손끝이 1.25까지 뻗어, 손가락을 대고 안 잡히는 일이 났다.
+    // → 판정은 그대로 두고 **그림을 판정에 맞춘다**: 줍기 단계에서는 손가락을 오므리고 기다린다.
+    //   받기는 손끝 = 튕김 경계라 편 손이어야 하고(ApplyCatchVisualScale), 뿌리기·5단은 기존 그대로다.
+    private const float PickReadyFold = 0.55f;   // 뿌리기 때 쥔 손(ScatterGripFold)과 같은 자세
+    /// <summary>게임 중 버튼 위에서 가리키는 자세인가. 게임 손은 버튼 **뒤**에 그려져 안 보이므로
+    /// 이때만 OS 커서를 보여 준다(HandCursorUI.UpdateOsCursor).</summary>
+    public bool IsPointing { get; private set; }
+
+    private float appliedRestFold;               // 마지막으로 적용한 쉬는 자세
+
+    private float RestFold
+    {
+        get
+        {
+            if (isCatchMode || stage5Coroutine != null || GameManager.Instance == null) return 0f;
+            switch (GameManager.Instance.CurrentPhase)
+            {
+                case GameManager.GamePhase.PickThrowStone:
+                case GameManager.GamePhase.Throw:
+                case GameManager.GamePhase.PickStones:
+                    return PickReadyFold;
+                default:
+                    return 0f;
+            }
+        }
+    }
+
+    /// <summary>단계가 바뀌어 쉬는 자세가 달라졌으면 옮겨 간다. 누르는 중·가리키는 중·뿌리기 연출 중에는
+    /// 그 자세가 우선이고, 끝난 뒤 AnimateFingerFold(false)나 다음 프레임의 이 함수가 맞춘다.</summary>
+    private void UpdateRestFold()
+    {
+        if (isHolding || IsPointing || flickCoroutine != null) return;
+        if (Mathf.Approximately(RestFold, appliedRestFold)) return;
+        AnimateFingerFold(false);
     }
 
     /// <summary>손가락 접힘/펼침 애니메이션</summary>
@@ -1375,7 +1417,9 @@ public partial class HandController : MonoBehaviour
     /// <summary>다섯 손가락을 한꺼번에 접거나(true) 편다(false). 줍기 피드백의 기본 동작.</summary>
     private void AnimateFingerFold(bool fold)
     {
-        float v = fold ? 1f : 0f;
+        // 펼침 = 지금 단계의 쉬는 자세로 돌아간다(줍기 단계만 반쯤 오므림)
+        float v = fold ? 1f : RestFold;
+        if (!fold) appliedRestFold = v;
         StartFingerFold(new[] { v, v, v, v, v });
     }
 
@@ -1492,6 +1536,7 @@ public partial class HandController : MonoBehaviour
         suppressCursorFollow = false; // 커서추종 복원 (토스 중 리셋 안전망)
         // 손가락 펼침 상태로 즉시 복원
         handModel?.Rig?.ResetAll();
+        appliedRestFold = 0f;
         catchDepthBoard = Vector2.zero; // 다음 던지기 전까지는 보드 중앙 기준
 
         SetCatchMode(false);

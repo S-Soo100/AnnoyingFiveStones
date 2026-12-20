@@ -24,7 +24,11 @@ public class HandShadow : MonoBehaviour
 
     /// <summary>가장 진할 때의 불투명도. 돌 접지 그림자(0.62)보다 옅다 —
     /// 손은 바닥에 닿은 게 아니라 떠 있는 것이라 그림자도 그만큼 흐려야 한다.</summary>
-    private const float MaxAlpha = 0.34f;
+    /// 2026-12-21: 텍스처가 안쪽 0.5 / 테두리 1.0이라 실제로는 안쪽 0.3, 테두리 0.6이다.
+    private const float MaxAlpha = 0.6f;
+
+    private const float FillAlpha = 0.5f;                        // 텍스처 안쪽 (테두리 = 1)
+    private const float RimInner = 0.84f, RimOuter = 0.97f;      // 반지름 비율. 바깥 끝 = 판정 경계
 
     private GameObject shadowObj;
     private Renderer shadowRenderer;
@@ -47,7 +51,7 @@ public class HandShadow : MonoBehaviour
         if (mat.shader == null || mat.shader.name == "Hidden/InternalErrorShader")
             mat = new Material(Shader.Find("Unlit/Transparent"));
 
-        mat.mainTexture = StoneShadow.CreateCircleGradientTexture(64);
+        mat.mainTexture = CreateRimTexture(128);
         mat.SetFloat("_Surface", 1f);   // Transparent
         mat.SetFloat("_Blend", 0f);     // Alpha
         mat.SetFloat("_SrcBlend", 5f);  // SrcAlpha
@@ -63,6 +67,28 @@ public class HandShadow : MonoBehaviour
     private void OnDestroy()
     {
         if (shadowObj != null) Destroy(shadowObj);
+    }
+
+    /// <summary>테두리가 또렷한 원. 돌 그림자의 부드러운 원은 **경계에서 알파가 0**이라
+    /// "여기까지 잡힌다"가 안 보였다(2026-12-21 김그린 피드백 "터치박스가 어딘지 헷갈린다").</summary>
+    private static Texture2D CreateRimTexture(int size)
+    {
+        var tex = new Texture2D(size, size, TextureFormat.ARGB32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        float c = (size - 1) * 0.5f;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float r = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
+                float rim = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RimInner - 0.08f, RimInner, r));
+                float edge = 1f - Mathf.InverseLerp(RimOuter, 1f, r);
+                tex.SetPixel(x, y, new Color(0f, 0f, 0f, Mathf.Lerp(FillAlpha, 1f, rim) * edge));
+            }
+        tex.Apply();
+        return tex;
     }
 
     /// <summary>손이 꺼지면 루트가 따로인 그림자도 같이 숨긴다.

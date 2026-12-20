@@ -91,8 +91,26 @@ public class HandCursorUI : MonoBehaviour
         pointerAction.Disable();
     }
 
+    private HandController gameHand;
+
+    /// <summary>손이 보이는 동안 OS 커서를 숨긴다 — UI 손이든 게임 안 3D 손이든(기획서 §3 "손이 곧 커서").
+    /// 2026-12-21: 예전엔 UI 손을 끌 때 무조건 OS 커서를 켜서, 플레이 중 손 위에 화살표가 겹쳐 보였다.
+    /// 손이 없거나 손 위를 화면이 덮는 때(대화·엔딩·이름 입력)는 켜 둔다 — 커서 없는 화면이 생기지 않게.</summary>
+    private void UpdateOsCursor()
+    {
+        if (gameHand == null) gameHand = FindFirstObjectByType<HandController>(FindObjectsInactive.Include);
+        var gm = GameManager.Instance;
+        bool gameHandShown = gameHand != null && gameHand.isActiveAndEnabled
+                             && gm != null && !gm.IsAllClear
+                             && !(StoryMentUI.Instance != null && StoryMentUI.Instance.IsShowing);
+        // 게임 손은 일시정지 버튼 뒤에 그려진다 → 버튼 위에서는 OS 커서가 있어야 어디를 누르는지 보인다.
+        bool visible = !isActive && (!gameHandShown || gameHand.IsPointing);
+        if (Cursor.visible != visible) Cursor.visible = visible;
+    }
+
     private void LateUpdate()
     {
+        UpdateOsCursor();
         if (!isActive) return;
 
         // 커서 위치 추종 + 포즈별 오프셋 (손가락 끝 = 마우스 위치)
@@ -135,7 +153,7 @@ public class HandCursorUI : MonoBehaviour
     {
         isActive = active;
         cursorCanvas.gameObject.SetActive(active);
-        Cursor.visible = !active;
+        UpdateOsCursor();
         // 안 보일 땐 촬영 카메라도 끈다 — 커서 하나 때문에 매 프레임 RT를 그릴 이유가 없다.
         if (cursorCam != null) cursorCam.enabled = active;
 

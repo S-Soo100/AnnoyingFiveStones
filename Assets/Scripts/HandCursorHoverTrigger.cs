@@ -15,14 +15,29 @@ public class HandCursorHoverTrigger : MonoBehaviour, IPointerEnterHandler, IPoin
         set => hoverPose = value;
     }
 
+    private bool hovered;
+
     public void OnPointerEnter(PointerEventData eventData)
     {
+        hovered = true;
         ApplyPose(hoverPose);
     }
 
-    public void OnPointerExit(PointerEventData eventData)
+    public void OnPointerExit(PointerEventData eventData) => EndHover();
+
+    /// <summary>호버 중에 버튼이 꺼지면 Exit가 오지 않는다 → 여기서 푼다.</summary>
+    private void OnDisable()
     {
+        if (hovered) EndHover();
+    }
+
+    private void EndHover()
+    {
+        hovered = false;
         ApplyPose(HandPose.Open);
+        // 일시정지 버튼을 누르면 UI 손이 켜진 뒤에 Exit가 온다 → 게임 손이 가리키는 자세로 남는다. 게임 손도 함께 푼다.
+        var gameHand = FindFirstObjectByType<HandController>();
+        if (gameHand != null) gameHand.SetHandPose(HandPose.Open);
     }
 
     private void ApplyPose(HandPose pose)

@@ -6,6 +6,9 @@ using UnityEngine;
 /// 공중의 돌이 손에 **잡히는 순간에만** 짧은 빛살 6줄이 받은 자리에서 퍼졌다 사라진다.
 /// 받기는 플레이어가 가장 자주 하는 동작인데 손맛이 SFX + 돌 팝뿐이라 가장 가벼웠다(11-16 B2 보류분).
 ///
+/// - 2026-12-21: "너무 미미해서 있는지 모르겠다"(김그린 피드백) → 색·크기·시간을 키웠다.
+///   주원인은 가려짐: 빛살이 0.55까지만 퍼져 앞에 있는 돌에 덮였고, 돌 밖으로 나올 땐 이미 흐려졌다. 얇고 짧고 벽과 비슷한 색이기도 했다.
+///   지금은 흰 심지 + 주황 테두리를 텍스처에 구워, 손·벽·하늘 어느 위에서든 한쪽은 대비가 난다.
 /// - 호출은 <see cref="Stone.SetState"/> 한 곳 — "InAir/Bouncing → Caught"일 때만.
 ///   1~4단 받기 · 튕긴 돌 재포획 · 5단 손등 받기 · 5단 낚아채기가 모두 이 전환을 지난다.
 /// - 히트스톱은 **넣지 않는다**: 1~4단은 받자마자 다음 던지기, 5단은 돌 5개가 동시에 공중이라
@@ -22,20 +25,22 @@ public class CatchFx : MonoBehaviour
     private const int PoolSize = 40;            // 5단 동시 5개 × 6줄 = 30 + 여유
     private const int RaysPerCatch = 6;
     private const float AngleJitterDeg = 15f;
-    private const float Duration = 0.18f;       // ease-out
-    private const float Radius = 0.55f;         // 퍼지는 거리(월드). ortho 7 기준 화면 높이 14
-    private const float LengthStart = 0.34f, LengthEnd = 0.08f;
-    private const float Width = 0.08f;
-    private const float AlphaStart = 0.9f;
+    private const float Duration = 0.28f;       // ease-out
+    private const float RadiusStart = 0.40f;    // 돌(팝 포함 반지름 약 0.4) 가장자리에서 시작 — 돌에 가리지 않게
+    private const float RadiusEnd = 1.25f;      // 퍼지는 거리(월드). ortho 7 기준 화면 높이 14
+    private const float LengthStart = 0.75f, LengthEnd = 0.22f;
+    private const float Width = 0.15f;
+    private const float Stage5Scale = 0.7f;     // 5단은 다섯 개가 거의 동시에 터진다 — 겹쳐서 화면을 덮지 않게
     private const float RayZ = -0.6f;
-    private static readonly Color RayColor = new Color(1.00f, 0.92f, 0.60f);
+    private static readonly Color CoreColor = Color.white;
+    private static readonly Color RimColor = new Color(1.00f, 0.42f, 0.05f);
 
     private struct Ray
     {
         public Transform Tr;
         public Renderer R;
         public bool Active;
-        public float T;
+        public float T, Scale;
         public Vector2 Origin, Dir;
         public int Serial;
     }
@@ -74,7 +79,7 @@ public class CatchFx : MonoBehaviour
         mpb = new MaterialPropertyBlock();
         if (sharedMat == null)
         {
-            if (sharedTex == null) sharedTex = BuildSoftCircle(32);
+            if (sharedTex == null) sharedTex = BuildRayTexture(64);
             sharedMat = StoneShadow.CreateTransparentUnlit(sharedTex);
         }
 
@@ -105,6 +110,7 @@ public class CatchFx : MonoBehaviour
         if (pool == null) return;
         Debug.Log($"[CatchFx] spawn pos=({worldPos.x:F2},{worldPos.y:F2})");
 
+        float scale = GameManager.Instance != null && GameManager.Instance.CurrentStage == 5 ? Stage5Scale : 1f;
         float step = 360f / RaysPerCatch;
         float baseAng = (float)rng.NextDouble() * step;
         for (int k = 0; k < RaysPerCatch; k++)
@@ -115,6 +121,7 @@ public class CatchFx : MonoBehaviour
             ref Ray p = ref pool[idx];
             p.Active = true;
             p.T = 0f;
+            p.Scale = scale;
             p.Origin = new Vector2(worldPos.x, worldPos.y);
             p.Dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
             p.Serial = ++serial;
@@ -158,19 +165,20 @@ public class CatchFx : MonoBehaviour
     private void Apply(ref Ray p, float u)
     {
         float e = 1f - (1f - u) * (1f - u);   // ease-out
-        Vector2 pos = p.Origin + p.Dir * (Radius * e);
+        Vector2 pos = p.Origin + p.Dir * (Mathf.Lerp(RadiusStart, RadiusEnd, e) * p.Scale);
         p.Tr.position = new Vector3(pos.x, pos.y, RayZ);
-        p.Tr.localScale = new Vector3(Mathf.Lerp(LengthStart, LengthEnd, e), Width, 1f);
+        p.Tr.localScale = new Vector3(Mathf.Lerp(LengthStart, LengthEnd, e), Width, 1f) * p.Scale;
 
-        var c = RayColor;
-        c.a = AlphaStart * (1f - u);
+        // 앞 절반은 거의 그대로 보이고 끝에서 빠진다. (1-u)로 빼면 퍼지기도 전에 흐려졌다.
+        var c = Color.white;
+        c.a = 1f - u * u * u;
         mpb.SetColor("_BaseColor", c);
         mpb.SetColor("_Color", c);
         p.R.SetPropertyBlock(mpb);
     }
 
-    /// <summary>흰색 RGB + 부드럽게 빠지는 알파. 길쭉하게 늘려 빛살로 쓴다. 색은 PropertyBlock이 곱한다.</summary>
-    private static Texture2D BuildSoftCircle(int size)
+    /// <summary>흰 심지 → 주황 테두리 → 투명. 길쭉하게 늘려 빛살로 쓴다.</summary>
+    private static Texture2D BuildRayTexture(int size)
     {
         var tex = new Texture2D(size, size, TextureFormat.ARGB32, false);
         tex.filterMode = FilterMode.Bilinear;
@@ -181,9 +189,9 @@ public class CatchFx : MonoBehaviour
             for (int x = 0; x < size; x++)
             {
                 float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
-                float a = Mathf.Clamp01(1f - d);
-                a = a * a * (3f - 2f * a);   // smoothstep
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                Color col = Color.Lerp(CoreColor, RimColor, Mathf.InverseLerp(0.40f, 0.58f, d));
+                col.a = 1f - Mathf.InverseLerp(0.82f, 1f, d);
+                tex.SetPixel(x, y, col);
             }
         }
         tex.Apply();
