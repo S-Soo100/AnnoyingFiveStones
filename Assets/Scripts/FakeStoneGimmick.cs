@@ -76,12 +76,15 @@ public class FakeStoneGimmick : StageGimmick
         }
         revealers.Clear();
 
-        // 활성 돌 isFake 리셋
+        // 가짜 표시와 투명도만 되돌린다. 이 기믹은 색을 바꾸지 않으니 색까지 되돌리면 나이별 돌 색(StageLook)이 지워진다.
         var pool = StonePool.Instance;
         if (pool != null)
         {
             foreach (var s in pool.ActiveStones)
-                s.ResetColorAndFake();
+            {
+                s.SetFake(false);
+                s.SetAlpha(1f);
+            }
         }
 
         Debug.Log("[FakeStoneGimmick] Stage ended: fake stones removed.");

@@ -908,6 +908,13 @@ public class TitleScreenUI : MonoBehaviour
     /// <summary>에디터 검증 전용 — "게임 시작" 버튼과 **완전히 같은 경로**를 탄다.
     /// 검증 코드가 순서를 따로 흉내 내면 정작 실제 연출을 못 본다.</summary>
     public void DebugStartGame() => StartCoroutine(DoStartBehindCurtain(false));
+
+    /// <summary>에디터 전용 — 타이틀을 바로 내린다. 이미 눌린 "게임 시작"과 진행 중인 페이드도 함께 멈춘다.</summary>
+    public void DebugHideNow()
+    {
+        StopAllCoroutines();
+        HideInstant();
+    }
 #endif
 
     /// <summary>페이드 없이 즉시 감춘다 (커튼 뒤라 페이드가 보이지 않을 때).</summary>

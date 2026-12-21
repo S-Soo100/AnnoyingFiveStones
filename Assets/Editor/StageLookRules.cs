@@ -99,6 +99,26 @@ public static class StageLookRules
         importer.GetSourceTextureWidthAndHeight(out int w, out int h);
         if (Mathf.Abs(w * 9f / 16f - h) > 1f)
             warnings.Add($"{who}: {what} 그림이 {w}×{h}라 16:9가 아닙니다. 게임에서 늘어나 보입니다. 1920×1080을 권합니다.");
+        if (NeedsImportFix(tex))
+            warnings.Add($"{who}: {what} 그림의 가져오기 설정이 달라 흐리거나 늘어나 보입니다. '그림 설정 맞추기'를 누르세요.");
+    }
+
+    /// <summary>폴더는 맞는데 가져오기 설정이 다른 그림인가. 다른 폴더에서 처음 들어온 뒤 옮겨 온 그림이 여기 걸린다 —
+    /// <see cref="ArtImportRules"/>는 처음 들어올 때만 설정을 맞추기 때문이다.</summary>
+    public static bool NeedsImportFix(Texture2D tex)
+    {
+        string path = AssetDatabase.GetAssetPath(tex);
+        return path.StartsWith(ArtFolder, System.StringComparison.Ordinal)
+            && AssetImporter.GetAtPath(path) is TextureImporter ti
+            && (ti.npotScale != TextureImporterNPOTScale.None || ti.mipmapEnabled || ti.wrapMode != TextureWrapMode.Clamp);
+    }
+
+    /// <summary>처음 들어오는 그림과 같은 설정으로 맞추고 다시 가져온다(.meta가 바뀐다).</summary>
+    public static void FixImport(Texture2D tex)
+    {
+        if (!(AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(tex)) is TextureImporter ti)) return;
+        ArtImportRules.Apply(ti);
+        ti.SaveAndReimport();
     }
 
     // ── 노는 자리 ────────────────────────────────────────────────────────────

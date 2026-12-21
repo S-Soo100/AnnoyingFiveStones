@@ -718,7 +718,19 @@ public static class GameTestMenu
         return sb.ToString();
     }
 
-    /// <summary>그 회차(나이)의 1단을 시작한다. 타이틀이 떠 있으면 닫고 들어간다.
+    /// <summary>지금 나이를 옮기면 안 되는 이유. 옮겨도 되면 null.
+    /// 엔딩은 여러 화면이 이어지는 한 흐름이라 중간에 끊지 않는다. 다른 화면은 GoLoop가 닫고 들어간다.</summary>
+    internal static string GoLoopBlockedBy()
+    {
+        if (NameInputUI.Instance != null && NameInputUI.Instance.IsOpen)
+            return "이름 입력 창이 열려 있습니다. 창을 닫은 뒤 다시 누르세요.";
+        bool columbarium = GraveyardUI.Instance != null && GraveyardUI.Instance.IsShowing;
+        if (GameManager.Instance != null && GameManager.Instance.IsAllClear && !columbarium)
+            return "엔딩이 나오는 중입니다. 납골당 화면이 나온 뒤 다시 누르세요.";
+        return null;
+    }
+
+    /// <summary>그 회차(나이)의 1단을 시작한다. 타이틀·글·일시정지·납골당이 떠 있으면 닫고 들어간다.
     /// StageLook 인스펙터의 "이 나이로 시작"도 이것을 쓴다.</summary>
     internal static void GoLoop(int loop)
     {
@@ -731,19 +743,27 @@ public static class GameTestMenu
             return;
         }
 
-        // 타이틀에서 바로 온 경우: 타이틀을 내리고 타이틀용 손 커서를 끈다(원래는 스토리 멘트가 끝날 때 꺼진다).
-        // 튜토리얼·스토리 멘트는 일부러 건너뛴다. 나머지(손 켜기, 타이틀 상태 해제)는 StartStage가 한다.
-        if (TitleScreenUI.Instance != null && TitleScreenUI.Instance.IsShowing)
-        {
-            TitleScreenUI.Instance.Hide(null);
-            HandCursorUI.Instance?.SetActive(false);
-        }
+        string blocked = GoLoopBlockedBy();
+        if (blocked != null) { Debug.LogWarning($"[GameTestMenu] {blocked}"); return; }
+
+        // 앞을 덮은 화면을 먼저 치운다. 타이틀은 페이드 없이 바로 내린다 — 페이드 동안 "게임 시작"이 눌리면
+        // 건너뛴 판 표시가 지워져 랭킹에 오른다. 튜토리얼·스토리 멘트는 끝날 때 1단을 다시 시작하므로 콜백째 버린다.
+        // 나머지(손 켜기, 타이틀 상태 해제, 커튼 걷기)는 StartStage가 한다.
+        if (gm.IsPaused) PauseMenuUI.Instance?.Toggle();
+        SettingsPopupUI.Instance?.Close();
+        if (TitleScreenUI.Instance != null && TitleScreenUI.Instance.IsShowing) TitleScreenUI.Instance.DebugHideNow();
+        TutorialUI.Instance?.DebugCancel();
+        StoryMentUI.Instance?.DebugCancel();
+        if (GraveyardUI.Instance != null && GraveyardUI.Instance.IsShowing) GraveyardUI.Instance.Hide();
+        GameUI.Instance?.HideOverlay();
+        HandCursorUI.Instance?.SetActive(false);
         gm.MarkStageSkipUsed();   // 중간부터 시작한 판은 랭킹에 올리지 않는다
 
         int age = 10 + (loop - 1) * 5;
         session.CurrentLoop = loop;
         session.CurrentAge  = age;
         gm.StartStage(1);   // 새 회차의 1단부터 — 배경/BGM이 여기서 갱신된다
+        AgeSaturationController.Instance?.UpdateSaturation(age);   // StartStage 뒤 — 이전 기믹이 정리되며 채도를 되돌려 놓는다
         Debug.Log($"[GameTestMenu] {loop}회차 = {age}살 진입");
     }
 

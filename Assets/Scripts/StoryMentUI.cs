@@ -189,6 +189,19 @@ public class StoryMentUI : MonoBehaviour
         StartCoroutine(DoFadeOut());
     }
 
+#if UNITY_EDITOR
+    /// <summary>에디터 전용 — 콜백을 부르지 않고 바로 닫는다(나이를 옮길 때. 콜백은 1단을 다시 시작한다).</summary>
+    public void DebugCancel()
+    {
+        StopAllCoroutines();
+        pendingCallback = null;
+        state = MentState.Idle;
+        rootGroup.alpha = 0f;
+        rootGroup.blocksRaycasts = false;
+        IsShowing = false;
+    }
+#endif
+
     private IEnumerator DoFadeIn()
     {
         float elapsed = 0f;

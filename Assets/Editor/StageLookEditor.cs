@@ -20,6 +20,7 @@ public class StageLookEditor : Editor
 
     private readonly List<string> errors = new List<string>();
     private readonly List<string> warnings = new List<string>();
+    private readonly List<Texture2D> wrongImport = new List<Texture2D>();
     private readonly Vector3[] outline = new Vector3[5];
 
     private SerializedProperty background, boardLayer, noBoardLayer;
@@ -74,12 +75,21 @@ public class StageLookEditor : Editor
             errors.Clear();
             warnings.Clear();
             StageLookRules.Check(look, errors, warnings);
+            wrongImport.Clear();
+            foreach (var tex in new[] { look.Background, look.BoardLayer })
+                if (tex != null && StageLookRules.NeedsImportFix(tex)) wrongImport.Add(tex);
         }
 
         foreach (var e in errors) EditorGUILayout.HelpBox(e, MessageType.Error);
         foreach (var w in warnings) EditorGUILayout.HelpBox(w, MessageType.Warning);
         if (errors.Count == 0 && warnings.Count == 0)
             EditorGUILayout.HelpBox("이대로 괜찮습니다.", MessageType.Info);
+
+        if (wrongImport.Count > 0 && GUILayout.Button("그림 설정 맞추기"))
+        {
+            foreach (var tex in wrongImport) StageLookRules.FixImport(tex);
+            GUIUtility.ExitGUI();   // 다시 가져온 뒤라 이번 그리기는 버리고 처음부터 다시 검사한다
+        }
     }
 
     // ── 2. 미리보기 ──────────────────────────────────────────────────────────
@@ -227,7 +237,11 @@ public class StageLookEditor : Editor
             bool canStart = Application.isPlaying && hasAge && loop >= 1 && loop <= StageConfig.TotalStages;
             using (new EditorGUI.DisabledScope(!canStart))
                 if (GUILayout.Button(new GUIContent("이 나이로 시작", "Play 중에만 켜집니다"), GUILayout.Height(28f)))
-                    GameTestMenu.GoLoop(loop);
+                {
+                    string blocked = GameTestMenu.GoLoopBlockedBy();
+                    if (blocked == null) GameTestMenu.GoLoop(loop);
+                    else EditorUtility.DisplayDialog("지금은 시작할 수 없습니다", blocked, "확인");
+                }
         }
     }
 
