@@ -48,11 +48,8 @@ public class GameUI : MonoBehaviour
     private Coroutine guideCoroutine;
     private Coroutine overlayCoroutine;
     private TMP_FontAsset koreanTmpFont;
-    private static Sprite circleSprite; // 진행 도트용 원형 스프라이트 (공유)
 
     private TextMeshProUGUI pauseHudLabel; // v10 다국어: 우상단 "중지" HUD 라벨
-
-    private GameObject compositionHeader; // v12: Stage 4 "공기 구성" 헤더 (순서대로 잡기)
 
     // v18: 전체화면 연출(생 종료·엔딩·크레딧) 동안 감출 HUD 조각들.
     // 이 캔버스에서 오버레이보다 **나중에** 만들어져 암전 위로 뚫고 나온다.
@@ -103,12 +100,6 @@ public class GameUI : MonoBehaviour
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
-        // 런타임 생성 텍스처 해제
-        if (circleSprite != null && circleSprite.texture != null)
-        {
-            Destroy(circleSprite.texture);
-            circleSprite = null;
-        }
     }
 
     private void Init()
@@ -126,7 +117,6 @@ public class GameUI : MonoBehaviour
         CreateGuideText();
         CreateOverlay();
         CreatePauseButton();
-        CreateCompositionHeader(); // v12: Stage 4 "공기 구성" 헤더 (기본 숨김)
     }
 
     // ==========================================================
@@ -697,135 +687,6 @@ public class GameUI : MonoBehaviour
     }
 
     // ==========================================================
-    // v12: Stage 4 "공기 구성" 헤더 (순서대로 잡기 — Figma 260710)
-    // 좌상단에 번호별 색 돌 4개(Figma 배열 4·1·3·2) + 던지는 공(검정) 표시.
-    // 색상은 SequencePalette(SequenceGimmick.cs) 공유 SOT. Sequence 스테이지에서만 노출.
-    // ==========================================================
-
-    private void CreateCompositionHeader()
-    {
-        var container = CreateUIObject("CompositionHeader", canvas.transform);
-        var rt = container.GetComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0f, 1f);
-        rt.anchorMax = new Vector2(0f, 1f);
-        rt.pivot = new Vector2(0f, 1f);
-        rt.anchoredPosition = new Vector2(40f, -24f);
-        rt.sizeDelta = new Vector2(560f, 150f);
-
-        // 반투명 배경 패널 (오피스 씬 위 가독성 확보)
-        var bgGo = CreateUIObject("Bg", container.transform);
-        var bg = bgGo.AddComponent<Image>();
-        bg.color = new Color(0f, 0f, 0f, 0.30f);
-        bg.raycastTarget = false;
-        var bgRt = bgGo.GetComponent<RectTransform>();
-        bgRt.anchorMin = Vector2.zero;
-        bgRt.anchorMax = Vector2.one;
-        bgRt.sizeDelta = Vector2.zero;
-
-        // "공기 구성" 타이틀
-        var titleGo = CreateUIObject("Title", container.transform);
-        var title = titleGo.AddComponent<TextMeshProUGUI>();
-        title.text = "공기 구성";
-        title.fontSize = 26;
-        title.fontStyle = FontStyles.Bold;
-        title.color = Color.white;
-        // 판이 30%뿐이라 사실상 맨 글자다 — 배경이 밝으면 흰 글자가 묻힌다.
-        UISkin.ApplyTextOutline(title);
-        title.alignment = TextAlignmentOptions.Left;
-        title.raycastTarget = false;
-        if (koreanTmpFont != null) title.font = koreanTmpFont;
-        var titleRt = titleGo.GetComponent<RectTransform>();
-        titleRt.anchorMin = new Vector2(0f, 1f);
-        titleRt.anchorMax = new Vector2(0f, 1f);
-        titleRt.pivot = new Vector2(0f, 1f);
-        titleRt.anchoredPosition = new Vector2(18f, -10f);
-        titleRt.sizeDelta = new Vector2(300f, 34f);
-
-        // 번호 돌 칩 (Figma 배열 순서: 4, 1, 3, 2)
-        int[] displayOrder = { 4, 1, 3, 2 };
-        const float chipY = -52f;
-        for (int i = 0; i < displayOrder.Length; i++)
-            CreateStoneChip(container.transform, displayOrder[i], 18f + i * 88f, chipY);
-
-        // 던지는 공 칩 (검정)
-        CreateThrowChip(container.transform, 18f + 4 * 88f + 8f, chipY);
-
-        compositionHeader = container;
-        compositionHeader.SetActive(false); // 기본 숨김 — Sequence 스테이지에서만 표시
-    }
-
-    private void CreateStoneChip(Transform parent, int number, float x, float y)
-    {
-        const float d = 68f;
-        var chipGo = CreateUIObject($"Chip_{number}", parent);
-        var img = chipGo.AddComponent<Image>();
-        img.color = SequencePalette.NumberColors[number];
-        img.raycastTarget = false;
-        MakeCircle(img);
-        var rt = chipGo.GetComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0f, 1f);
-        rt.anchorMax = new Vector2(0f, 1f);
-        rt.pivot = new Vector2(0f, 1f);
-        rt.sizeDelta = new Vector2(d, d);
-        rt.anchoredPosition = new Vector2(x, y);
-
-        var numGo = CreateUIObject("Num", chipGo.transform);
-        var t = numGo.AddComponent<TextMeshProUGUI>();
-        t.text = number.ToString();
-        t.fontSize = 34;
-        t.fontStyle = FontStyles.Bold;
-        // 노랑(3)은 흰 글씨 대비가 낮아 어두운 글씨로 처리
-        t.color = number == 3 ? new Color(0.15f, 0.15f, 0.15f) : Color.white;
-        t.alignment = TextAlignmentOptions.Center;
-        t.raycastTarget = false;
-        if (koreanTmpFont != null) t.font = koreanTmpFont;
-        var nrt = numGo.GetComponent<RectTransform>();
-        nrt.anchorMin = Vector2.zero;
-        nrt.anchorMax = Vector2.one;
-        nrt.sizeDelta = Vector2.zero;
-    }
-
-    private void CreateThrowChip(Transform parent, float x, float y)
-    {
-        var chipGo = CreateUIObject("ThrowChip", parent);
-        var img = chipGo.AddComponent<Image>();
-        img.color = SequencePalette.ThrowBall;
-        img.raycastTarget = false;
-        var rt = chipGo.GetComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0f, 1f);
-        rt.anchorMax = new Vector2(0f, 1f);
-        rt.pivot = new Vector2(0f, 1f);
-        rt.sizeDelta = new Vector2(132f, 64f);
-        rt.anchoredPosition = new Vector2(x, y - 2f);
-
-        var lblGo = CreateUIObject("Label", chipGo.transform);
-        var t = lblGo.AddComponent<TextMeshProUGUI>();
-        t.text = "던지는 공";
-        t.fontSize = 24;
-        t.fontStyle = FontStyles.Bold;
-        t.color = Color.white;
-        t.alignment = TextAlignmentOptions.Center;
-        t.raycastTarget = false;
-        if (koreanTmpFont != null) t.font = koreanTmpFont;
-        var lrt = lblGo.GetComponent<RectTransform>();
-        lrt.anchorMin = Vector2.zero;
-        lrt.anchorMax = Vector2.one;
-        lrt.sizeDelta = Vector2.zero;
-    }
-
-    /// <summary>Stage 4 "공기 구성" 헤더 표시 (SequenceGimmick.OnStageStart)</summary>
-    public void ShowComposition()
-    {
-        if (compositionHeader != null) compositionHeader.SetActive(true);
-    }
-
-    /// <summary>Stage 4 "공기 구성" 헤더 숨김 (SequenceGimmick.OnStageEnd)</summary>
-    public void HideComposition()
-    {
-        if (compositionHeader != null) compositionHeader.SetActive(false);
-    }
-
-    // ==========================================================
     // 공개 API — GameManager에서 호출
     // ==========================================================
 
@@ -1060,12 +921,14 @@ public class GameUI : MonoBehaviour
 
     // ── CLEAR "쿠쿵" 타이밍 (2026-12-21, 디자이너 피드백 "쿠쿵 하는 느낌") ──
     // 쿠: 크게 날아와 찍힌다 → 살짝 떠오른다 → 쿵: 납작하게 한 번 더 눌리고 제자리로.
-    // 첫 박자 길이는 줌이 다 당겨지는 시간(ScreenShake.ClearZoomIn)과 같다. 글자와 카메라가 함께 도착해야 한 방으로 읽힌다.
-    private const float ClearHit1 = ScreenShake.ClearZoomIn;
+    private const float ClearHit1 = 0.10f;
     private const float ClearLift = 0.09f, ClearHit2 = 0.06f, ClearSettle = 0.20f;
     private const float ClearFromScale = 2.1f, ClearLiftScale = 1.16f;
     private static readonly Vector2 ClearSquash = new Vector2(1.10f, 0.82f);
     private const float ClearDim = 0.3f, ClearDimHit = 0.5f;   // "쿵" 순간만 뒤가 어두워진다
+
+    /// <summary>CLEAR 연출의 한 프레임 진행량. 잠깐 끊겨도 0.1초짜리 첫 박자가 통째로 건너뛰지 않게 제한한다.</summary>
+    private static float ClearStep => Mathf.Min(Time.unscaledDeltaTime, 1f / 30f);
 
     private IEnumerator DoClear()
     {
@@ -1087,7 +950,7 @@ public class GameUI : MonoBehaviour
         // unscaled로 돈다: ShowClear의 히트스톱(timeScale=0) **동안**에도 글자는 움직여야 한다.
         RectTransform rt = art != null ? overlayClearArt.rectTransform : overlayMainText.rectTransform;
         const float Total = ClearHit1 + ClearLift + ClearHit2 + ClearSettle;
-        for (float t = 0f; t < Total; t += ScreenShake.ClearStep)
+        for (float t = 0f; t < Total; t += ClearStep)
         {
             Vector2 s = ClearStampScale(t, out float weight);
             rt.localScale = new Vector3(s.x, s.y, 1f);
@@ -1332,28 +1195,5 @@ public class GameUI : MonoBehaviour
         var go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(parent, false);
         return go;
-    }
-
-    private void MakeCircle(Image img)
-    {
-        if (circleSprite == null)
-        {
-            int size = 32;
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            float center = size / 2f;
-            float radius = size / 2f - 1;
-
-            for (int px = 0; px < size; px++)
-                for (int py = 0; py < size; py++)
-                {
-                    float dist = Vector2.Distance(new Vector2(px, py), new Vector2(center, center));
-                    tex.SetPixel(px, py, dist <= radius ? Color.white : Color.clear);
-                }
-
-            tex.Apply();
-            tex.filterMode = FilterMode.Bilinear;
-            circleSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
-        }
-        img.sprite = circleSprite;
     }
 }

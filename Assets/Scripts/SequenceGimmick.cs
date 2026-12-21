@@ -27,8 +27,6 @@ public class SequenceGimmick : StageGimmick
         stoneLabels.Clear();
         allLabels.Clear();
 
-        GameUI.Instance?.ShowComposition(); // v12: 상단 "공기 구성" 헤더 표시 (Figma 260710)
-
         Debug.Log($"[SequenceGimmick] Stage {stageInLoop} started. Colors assigned on scatter.");
     }
 
@@ -72,14 +70,15 @@ public class SequenceGimmick : StageGimmick
         return stone != null && stone.StoneIndex == throwStoneIndex;
     }
 
-    // v12b: 순서대로 잡기 가이드("검은 돌 던지세요"/"1→2→3→4")를 기믹이 직접 제어.
+    // v12b: 순서대로 잡기 가이드("검은 돌을 집어 던지세요")를 기믹이 직접 제어.
     // Age 25는 PushGuideText가 기본 가이드를 숨기므로, 이 플래그로 덮어쓰기를 막아 안내가 표시되게 한다.
     public override bool OverridesGuideText => true;
 
     public override void OnThrowStart(Stone thrownStone)
     {
-        // v12b: 색 배정은 OnScatterComplete로 이동. 던진 뒤 순서 안내만 갱신.
-        GameUI.Instance?.UpdateGuideText("[ 1 → 2 → 3 → 4 순서대로 잡으세요! ]");
+        // 2026-12-22: 순서는 알려 주지 않는다 — 돌의 숫자를 보고 유저가 알아낸다(디자이너 피드백).
+        // PushGuideText가 이 단을 건너뛰므로(OverridesGuideText) "검은 돌" 안내는 여기서 직접 내린다.
+        GameUI.Instance?.HideGuideText();
     }
 
     public override bool ValidatePick(Stone stone)
@@ -126,7 +125,6 @@ public class SequenceGimmick : StageGimmick
         currentExpected = 1;
         throwStoneIndex = -1;
 
-        GameUI.Instance?.HideComposition(); // v12: 상단 "공기 구성" 헤더 숨김
         GameUI.Instance?.HideGuideText();   // v12b: OverridesGuideText로 PushGuideText가 안 숨기므로, 종료(특히 실패) 시 직접 정리
 
         Debug.Log("[SequenceGimmick] Stage ended: cleanup complete.");
@@ -171,7 +169,7 @@ public class SequenceGimmick : StageGimmick
 
 /// <summary>
 /// Stage 4 "순서대로 잡기" 색상 SOT (Figma 260710 수정사항 준수).
-/// 돌 색상(SequenceGimmick.OnThrowStart)과 공기 구성 헤더(GameUI.CreateCompositionHeader)가 이 표를 공유한다.
+/// 돌 색상(SequenceGimmick.OnScatterComplete)이 이 표를 쓴다.
 /// index 1~4 = 번호별 색(1=마젠타·2=초록·3=노랑·4=파랑), ThrowBall = 던지는 공(검정).
 /// </summary>
 public static class SequencePalette
