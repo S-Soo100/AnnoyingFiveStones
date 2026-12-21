@@ -2,18 +2,15 @@ using UnityEngine;
 using FiveStones.Core;
 
 /// <summary>
-/// v17 — **전 스테이지 공통** 보드 공간.
+/// 보드 공간 — 판정과 표현이 모두 읽는 **하나뿐인** 노는 자리 (기획서 v11 §2).
 ///
-/// 기획서 v11 §2: "보드는 배경에서 분리된 별도 오브젝트다. 배경 이미지는 분위기 전용이며
-/// 플레이면이 아니다. 보드는 코드가 그리는 '바닥에 깔린 돗자리'로, 배경이 무엇이든 그 위에 놓인다."
-///
-/// ⚠️ **이 값은 스테이지에 따라 바뀌지 않는다.** 그것이 이 재설계의 핵심이다.
-/// 이전에는 배경 아트(책상/돗자리/마우스패드/병상)마다 BoardQuad를 손으로 재서 맞췄고,
-/// 배경을 갈 때마다 다시 재야 했다 — v11·v12·v14·v16 버그가 전부 여기서 나왔다.
-/// 이제 배경이 무엇이든 노는 자리는 하나다. 1단에서 맞춘 감각이 10단까지 그대로 간다.
+/// 논리 보드는 전 스테이지가 같고, 화면의 사다리꼴만 나이별 설정(<see cref="StageLook"/>)에서 온다.
+/// 스테이지가 시작될 때 <see cref="ApplyProfile"/>·<see cref="ApplyEdges"/>로 바뀐다(v26).
+/// ⚠️ 다른 곳에서 노는 자리를 따로 재거나 저장하지 않는다. 보이는 자리와 판정이 둘로 갈라지면
+/// v11·v12·v14·v16의 "안인데 낙" 버그가 되살아난다.
 ///
 /// - **Board Space (논리)**: 완전한 직사각형. 모든 게임 로직이 여기서만 돈다.
-/// - **Screen Space (표현)**: 아래 상수로 정의된 사다리꼴. 렌더링에만 쓴다.
+/// - **Screen Space (표현)**: 나이별 사다리꼴. 렌더링에만 쓴다.
 /// </summary>
 public static class BoardSpace
 {
@@ -28,7 +25,7 @@ public static class BoardSpace
     /// <summary>화면 1유닛 = 높이 1유닛. ⚠️ 재튜닝 대상.</summary>
     public const float HeightScale = 1f;
 
-    // ── 표현 (사다리꼴) — 스테이지 무관 ──────────────────────────────────────
+    // ── 표현 (사다리꼴) — 나이별 ──────────────────────────────────────
     // 카메라: ortho 7, 중심 y=-1.5 → 화면 y는 +5.5 ~ -8.5 (14유닛).
     //
     // v17-b (사용자 피드백 "좀더 납작하고 좀더 사다리꼴"):
@@ -158,6 +155,7 @@ public static class BoardSpace
 
 /// <summary>v26 — 스테이지별 보드 사다리꼴 프로필. 출처: 디자이너 영역 가이드 실측(분석서-스테이지별보드).
 /// 스테이지 시작 시 <see cref="BoardSpace.ApplyProfile"/>로 로드된다.</summary>
+[System.Serializable]
 public struct BoardProfile
 {
     public float BackY, FrontY, BackHalf, FrontHalf, CenterX;

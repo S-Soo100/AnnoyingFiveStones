@@ -13,7 +13,7 @@ public class LifePanoramaUI : MonoBehaviour
 {
     public static LifePanoramaUI Instance { get; private set; }
 
-    // 흘려보낼 그림은 StageConfig가 정한다(게임 화면과 같은 배경 + 놀이판). 경로를 여기 따로 적어 두었더니
+    // 흘려보낼 그림은 나이별 설정(StageLook)이 정한다(게임 화면과 같은 배경 + 놀이판). 경로를 여기 따로 적어 두었더니
     // 배경을 새 그림으로 바꾼 뒤에도 주마등만 옛 회색 렌더로 남아 있었다(2026-12-21).
 
     private const float PerImageSeconds = 1.4f; // 이미지당 흐름 시간 (10장 → 총 ~12.6초)
@@ -132,19 +132,19 @@ public class LifePanoramaUI : MonoBehaviour
         for (int stage = 1; stage <= StageConfig.TotalStages; stage++)
         {
             var config = StageConfig.Get(stage);
-            var tex = Resources.Load<Texture2D>(config.BackgroundImage);
+            var look = config.Look;
+            var tex = look.Background;
             if (tex == null)
             {
-                Debug.LogWarning($"[LifePanoramaUI] 배경 로드 실패: {config.BackgroundImage}");
-                continue; // 로드 실패 → 카드·커서 모두 건너뜀. 인덱스 정합 유지.
+                Debug.LogWarning($"[LifePanoramaUI] 배경 없음: {config.Age}살 — 카드 건너뜀");
+                continue; // 배경 없음 → 카드·커서 모두 건너뜀. 인덱스 정합 유지.
             }
             var imgGo = new GameObject($"Bg_{idx}", typeof(RectTransform));
             imgGo.transform.SetParent(contentGo.transform, false);
             // 배경 그림의 투명한 부분에는 게임처럼 그 나이의 하늘색이 비친다
-            imgGo.AddComponent<Image>().color = Color.Lerp(config.SkyBottom, config.SkyTop, 0.5f);
+            imgGo.AddComponent<Image>().color = Color.Lerp(look.SkyBottom, look.SkyTop, 0.5f);
             AddLayer(imgGo.transform, tex);
-            if (!string.IsNullOrEmpty(config.BoardImage))
-                AddLayer(imgGo.transform, Resources.Load<Texture2D>(config.BoardImage));
+            AddLayer(imgGo.transform, look.BoardLayer);   // 놀이판이 없는 나이(35살)는 null → 아무것도 안 붙는다
             var rt = imgGo.GetComponent<RectTransform>();
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
             rt.pivot = new Vector2(0f, 0.5f);

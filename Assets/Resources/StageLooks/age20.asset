@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd5544119e7d04028950ffa24ca9d7e7, type: 3}
+  m_Name: age20
+  m_EditorClassIdentifier: Assembly-CSharp::StageLook
+  Background: {fileID: 2800000, guid: cad409e7f79ac4df4823c9f268f2db4c, type: 3}
+  BoardLayer: {fileID: 2800000, guid: cc8cbfa34842848d2b228e5715ca3f0c, type: 3}
+  NoBoardLayer: 0
+  SkyBottom: {r: 0.7, g: 0.9, b: 1, a: 1}
+  SkyTop: {r: 0.3, g: 0.65, b: 0.95, a: 1}
+  OverrideStoneColor: 0
+  StoneColor: {r: 0.95, g: 0.85, b: 0.2, a: 1}
+  Board:
+    BackY: -2.95
+    FrontY: -7.52
+    BackHalf: 5.28
+    FrontHalf: 10.05
+    CenterX: 0
+  FrontEdge: 0
+  BackEdge: 0
+  LeftEdge: 1
+  RightEdge: 1

@@ -718,7 +718,9 @@ public static class GameTestMenu
         return sb.ToString();
     }
 
-    private static void GoLoop(int loop)
+    /// <summary>그 회차(나이)의 1단을 시작한다. 타이틀이 떠 있으면 닫고 들어간다.
+    /// StageLook 인스펙터의 "이 나이로 시작"도 이것을 쓴다.</summary>
+    internal static void GoLoop(int loop)
     {
         if (!Application.isPlaying) { Debug.LogError("[GameTestMenu] Play 중에만 동작"); return; }
         var gm = GameManager.Instance;
@@ -728,6 +730,15 @@ public static class GameTestMenu
             Debug.LogError($"[GameTestMenu] GM={gm != null} Session={session != null}");
             return;
         }
+
+        // 타이틀에서 바로 온 경우: 타이틀을 내리고 타이틀용 손 커서를 끈다(원래는 스토리 멘트가 끝날 때 꺼진다).
+        // 튜토리얼·스토리 멘트는 일부러 건너뛴다. 나머지(손 켜기, 타이틀 상태 해제)는 StartStage가 한다.
+        if (TitleScreenUI.Instance != null && TitleScreenUI.Instance.IsShowing)
+        {
+            TitleScreenUI.Instance.Hide(null);
+            HandCursorUI.Instance?.SetActive(false);
+        }
+        gm.MarkStageSkipUsed();   // 중간부터 시작한 판은 랭킹에 올리지 않는다
 
         int age = 10 + (loop - 1) * 5;
         session.CurrentLoop = loop;

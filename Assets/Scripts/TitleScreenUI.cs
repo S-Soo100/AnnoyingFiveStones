@@ -149,22 +149,18 @@ public class TitleScreenUI : MonoBehaviour
 
         // v18: 시안처럼 타이틀에도 첫 스테이지 배경(교실)을 깐다.
         // 단색 와인색은 "게임이 시작되기 전"이라는 느낌만 줄 뿐, 이 게임이 어떤 장면인지 말해주지 않는다.
-        // 경로를 StageConfig에서 읽으므로 1회차 배경 아트가 바뀌면 타이틀도 따라간다.
-        var firstStage = StageConfig.Get(1);
-        if (firstStage != null && !string.IsNullOrEmpty(firstStage.BackgroundImage))
+        // 그림을 나이별 설정(StageLook)에서 읽으므로 1회차 배경 아트가 바뀌면 타이틀도 따라간다.
+        var bgTex = StageConfig.Get(1).Look.Background;
+        if (bgTex != null)
         {
-            var bgTex = Resources.Load<Texture2D>(firstStage.BackgroundImage);
-            if (bgTex != null)
-            {
-                bgImg.sprite = Sprite.Create(bgTex,
-                    new Rect(0, 0, bgTex.width, bgTex.height), new Vector2(0.5f, 0.5f));
-                bgImg.color = Color.white;
-                bgImg.type = Image.Type.Simple;
-            }
-            else
-            {
-                Debug.LogWarning($"[TitleScreenUI] 타이틀 배경 로드 실패: {firstStage.BackgroundImage} — 와인색 폴백");
-            }
+            bgImg.sprite = Sprite.Create(bgTex,
+                new Rect(0, 0, bgTex.width, bgTex.height), new Vector2(0.5f, 0.5f));
+            bgImg.color = Color.white;
+            bgImg.type = Image.Type.Simple;
+        }
+        else
+        {
+            Debug.LogWarning("[TitleScreenUI] 타이틀 배경(10살) 없음 — 와인색 폴백");
         }
 
         // 타이틀: "Catch Five Stones" — 상단 40% 영역

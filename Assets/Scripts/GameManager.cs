@@ -937,7 +937,7 @@ public class GameManager : MonoBehaviour
         stones = StonePool.Instance != null ? StonePool.Instance.Activate(stoneCount) : stones;
 
         // v31: 판 색에 묻히는 스테이지는 기본 돌 색을 바꾼다(Activate가 기본색으로 되돌린 직후).
-        Color? tint = currentStageConfig != null ? currentStageConfig.StoneTint : null;
+        Color? tint = currentStageConfig != null ? currentStageConfig.Look.StoneTint : null;
 
         foreach (var stone in stones)
         {

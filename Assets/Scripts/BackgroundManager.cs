@@ -85,11 +85,12 @@ public class BackgroundManager : MonoBehaviour
     public void ApplyStage(StageConfig config)
     {
         if (config == null) return;
+        var look = config.Look;   // 그림·색·노는 자리 (에셋이 없어도 null이 아니다 — 기본값 임시 객체)
 
         // v26: 스테이지별 보드 프로필을 가장 먼저 적용 — 아래의 UnifiedQuad 등록,
         // SkyFloorY 자동 동기, CatchSystem 재계산, 돗자리 동기가 전부 이 값을 탄다.
-        BoardSpace.ApplyProfile(config.Board);
-        BoardSpace.ApplyEdges(config.Edges);   // M1-S5: 변 프로필도 같은 시점에(보드 하나 유지)
+        BoardSpace.ApplyProfile(UsableBoard(config.Age, look.Board));
+        BoardSpace.ApplyEdges(look.Edges);   // M1-S5: 변 프로필도 같은 시점에(보드 하나 유지)
 
         // v8-2f: 보드 영역 override (책상 wood = 플레이 영역). 미설정 stage는 Cloth.bounds 폴백.
         boardBaseCenter = config.BoardCenter;
@@ -100,17 +101,17 @@ public class BackgroundManager : MonoBehaviour
         if (Application.isPlaying) { liveBoardOffset = Vector2.zero; liveBoardScale = Vector2.one; }
         ApplyBoardOverride();
 
-        bool useImage = !string.IsNullOrEmpty(config.BackgroundImage);
+        bool useImage = look.Background != null;
         bool hideTableCloth = useImage; // v30: 구 MatImage 조건 삭제 — 모든 정식 스테이지가 배경 이미지를 가진다
 
         if (useImage)
         {
             // 풀스크린 이미지 사용 — Sky/Props 숨김 (이미지가 이미 다 그려진 풀배경)
-            ApplyBgImage(config.BackgroundImage, config.BgImageOffset, config.BgImageScale);
+            ApplyBgImage(look.Background, config.BgImageOffset, config.BgImageScale);
             // v18: 하늘을 끄지 않는다 — 배경이 알파로 빠진 부분(ex35 위쪽 하늘, ex40 창밖)을 채운다.
             // 불투명 배경(age10~30 등)에서는 완전히 가려지므로 눈에 띄는 변화가 없다.
             if (skyGradient != null) skyGradient.gameObject.SetActive(true);
-            skyGradient?.ApplyColors(config.SkyBottom, config.SkyTop);
+            skyGradient?.ApplyColors(look.SkyBottom, look.SkyTop);
             ClearProps();
 
             lastImageConfig = config;
@@ -127,7 +128,7 @@ public class BackgroundManager : MonoBehaviour
             if (bgImageQuad != null) bgImageQuad.SetActive(false);
             lastImageConfig = null;
             if (skyGradient != null) skyGradient.gameObject.SetActive(true);
-            skyGradient?.ApplyColors(config.SkyBottom, config.SkyTop);
+            skyGradient?.ApplyColors(look.SkyBottom, look.SkyTop);
 
             // 색상 갱신 (placeholder 모드에서만 의미 있음 — Renderer가 꺼져도 미래 대비 안전망으로 유지)
             if (tableRenderer != null)
@@ -152,8 +153,8 @@ public class BackgroundManager : MonoBehaviour
         }
 
         // ── v22: 테이블(판) 전경 레이어 — 배경이 있는 스테이지에서만, 배경과 동일 transform ──
-        if (useImage && !string.IsNullOrEmpty(config.BoardImage))
-            ApplyBoardImage(config.BoardImage, config.BgImageOffset, config.BgImageScale);
+        if (useImage && look.BoardLayer != null)
+            ApplyBoardImage(look.BoardLayer, config.BgImageOffset, config.BgImageScale);
         else if (boardImageQuad != null)
             boardImageQuad.SetActive(false);
 
@@ -165,6 +166,17 @@ public class BackgroundManager : MonoBehaviour
         // Cloth는 원래 기획서 v2의 "빨간 보드"였는데 배경 이미지 도입 후 꺼둔 것이었다.
         // 이제 BoardSpace에 맞춰 항상 보이게 하면, 배경이 무엇이든 노는 자리가 하나가 된다.
         SyncBoardMat();
+    }
+
+    /// <summary>계산할 수 없는 노는 자리(뒤집힘·폭 없음)면 오류를 남기고 기본값으로 — 인스펙터에서 잘못 고쳐도 게임은 계속된다.</summary>
+    private static BoardProfile UsableBoard(int age, BoardProfile b)
+    {
+        // 정상 조건을 긍정형으로 적어 NaN도 걸러진다
+        if (b.BackY - b.FrontY >= 1f && b.BackHalf > 0f && b.FrontHalf > b.BackHalf) return b;
+
+        Debug.LogError($"[BackgroundManager] age{age} 노는 자리를 쓸 수 없음 — BackY={b.BackY} FrontY={b.FrontY} " +
+                       $"BackHalf={b.BackHalf} FrontHalf={b.FrontHalf} CenterX={b.CenterX}. 기본값으로 계속");
+        return StageLook.DefaultBoard;
     }
 
     /// <summary>v17 — Cloth를 BoardSpace(전 스테이지 공통 보드)에 맞춰 배치하고 항상 보이게 한다.
@@ -242,14 +254,13 @@ public class BackgroundManager : MonoBehaviour
         return quad;
     }
 
-    /// <summary>v30 — Resources 텍스처를 레이어 quad에 적용(BaseMap+EmissionMap 동일 텍스처).
-    /// 로드 실패 시 quad 숨김 (구 bg/board 중복 통합).</summary>
-    private static void SetLayerTexture(GameObject quad, string resourcePath, string label)
+    /// <summary>v30 — 텍스처를 레이어 quad에 적용(BaseMap+EmissionMap 동일 텍스처).
+    /// 텍스처가 없으면 quad 숨김 (구 bg/board 중복 통합).</summary>
+    private static void SetLayerTexture(GameObject quad, Texture2D tex, string label)
     {
-        var tex = Resources.Load<Texture2D>(resourcePath);
         if (tex == null)
         {
-            Debug.LogWarning($"[BackgroundManager] {label} image not found: {resourcePath}");
+            Debug.LogWarning($"[BackgroundManager] {label} image not found");
             quad.SetActive(false);
             return;
         }
@@ -320,13 +331,13 @@ public class BackgroundManager : MonoBehaviour
     }
 
     /// <summary>v22: 테이블(판) 전경 레이어 적용 — 배경과 동일 transform으로 포갠다.</summary>
-    private void ApplyBoardImage(string resourcePath, Vector2 offset, Vector2 scale)
+    private void ApplyBoardImage(Texture2D tex, Vector2 offset, Vector2 scale)
     {
         EnsureBoardImageQuad();
         if (boardImageQuad == null) return;
 
         ApplyBoardQuadTransform(offset, scale);
-        SetLayerTexture(boardImageQuad, resourcePath, "Board");
+        SetLayerTexture(boardImageQuad, tex, "Board");
     }
 
     /// <summary>URP Unlit/Lit을 알파 블렌딩으로 전환. <see cref="BoardMatVisual"/>과 동일한 설정을 쓴다.</summary>
@@ -341,13 +352,13 @@ public class BackgroundManager : MonoBehaviour
         m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
     }
 
-    private void ApplyBgImage(string resourcePath, Vector2 offset, Vector2 scale)
+    private void ApplyBgImage(Texture2D tex, Vector2 offset, Vector2 scale)
     {
         EnsureBgImageQuad();
         if (bgImageQuad == null) return;
 
         ApplyQuadTransform(offset, scale);
-        SetLayerTexture(bgImageQuad, resourcePath, "Background");
+        SetLayerTexture(bgImageQuad, tex, "Background");
     }
 
     // 라이브 튜닝: Play 중 Inspector에서 liveOffset/liveScale 바꾸면 즉시 quad에 반영.
