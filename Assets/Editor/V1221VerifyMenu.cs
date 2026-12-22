@@ -4,7 +4,7 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// 2026-12-21 김그린 피드백 1차(손 표시·받기 불꽃·쓸어담기 안내) 검증·촬영 메뉴. Play 중 실행.
+/// 2026-12-21 김그린 피드백 1차(손 표시·쓸어담기 안내) 검증·촬영 메뉴. Play 중 실행.
 /// 도우미는 <see cref="V1115VerifyMenu"/>의 것을 쓴다. 콘솔에 [V1221] PASS/FAIL, 그림은 Temp/V1221_*.png.
 /// </summary>
 public static class V1221VerifyMenu
@@ -36,7 +36,7 @@ public static class V1221VerifyMenu
             var w0 = V1115VerifyMenu.Wait(2f); while (w0.MoveNext()) yield return null;
         }
         int prevCapture = Time.captureFramerate;
-        Time.captureFramerate = 60;   // 불꽃을 프레임 단위로 찍는다
+        Time.captureFramerate = 60;   // 받기 순간을 프레임 단위로 찍는다
         bool prevOverlay = BoardBoundsDebugDrawer.Enabled;
         BoardBoundsDebugDrawer.Enabled = false;
         var h = Hands(); while (h.MoveNext()) yield return null;
@@ -150,11 +150,9 @@ public static class V1221VerifyMenu
             if (shots.Contains(f)) V1115VerifyMenu.Shot($"V1221_catch{seed}_f{f:00}.png");
             yield return null;
         }
-        int left = GameObject.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Count(t => t.name == "CatchRay");
-        Report("불꽃 정리", left == 0, $"남은 빛살 {left}");
     }
 
-    /// <summary>바닥 색이 다른 나이에서 대기 손·테두리·불꽃이 읽히는지 한 장씩.</summary>
+    /// <summary>바닥 색이 다른 나이에서 대기 손·테두리가 읽히는지 한 장씩.</summary>
     private static IEnumerator Ages()
     {
         foreach (int loop in new[] { 4, 6, 9, 10 })   // 25 · 35 · 50 · 55살
@@ -162,8 +160,6 @@ public static class V1221VerifyMenu
             var p = V1115VerifyMenu.Prep(loop, 1); while (p.MoveNext()) yield return null;
             V1115VerifyMenu.PlacePalm(BoardSpace.ToScreen(new Vector2(0f, 1f), 0f));
             var w = V1115VerifyMenu.Wait(0.3f); while (w.MoveNext()) yield return null;
-            CatchFx.Spawn(new Vector3(3f, 1.5f, 0f));
-            yield return null; yield return null; yield return null;
             V1115VerifyMenu.Shot($"V1221_age{5 + loop * 5}.png");
             Debug.Log($"[V1221] AGE {5 + loop * 5} phase={GM.CurrentPhase}");
             yield return null; yield return null;
